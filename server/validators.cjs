@@ -22,6 +22,7 @@ const SELLER_PLANS = [
   "free", "master", "profi", "top",
   "business", "business-pro", "business-premium",
   "corp", "corp-pro", "corp-premium",
+  "legend", "business-legend", "corp-legend",
 ];
 const ALL_PLANS = [...new Set([...BUYER_PLANS, ...SELLER_PLANS, "legend", "business-legend", "corp-legend", "collector"])];
 /* ID пакетов сверх лимита из server/tariffs.cjs (OVERLIMIT_PACKS):

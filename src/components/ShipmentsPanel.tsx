@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAppStore, useNotifyStore } from "../lib/store";
+import { useAppStore } from "../lib/store";
+import { useNotifyStore } from "../lib/notify";
 import { apiJson, FLOW, STATUS_LABEL, type Shipment, type ShipmentStatus } from "../lib/logistics";
 
 const ESCROW_LABEL: Record<string, string> = { held: "Эскроу: удержано", frozen: "Эскроу: заморожено (жалоба)", released: "Эскроу: переведено продавцу" };

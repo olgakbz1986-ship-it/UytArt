@@ -100,7 +100,7 @@ export default function App() {
   return (
     /* п.19: ToastProvider — доступные тосты для ConfirmModal/Toast-сценариев */
     <ToastProvider>
-      <HashRouter>
+      <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AppInner />
       </HashRouter>
     </ToastProvider>

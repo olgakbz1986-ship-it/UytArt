@@ -263,6 +263,11 @@ export const useAppStore = create<AppState>()(
               tariff: rsLocal?.tariff,
             } as User, true);
           }
+          else if (r && r.ok === false && r.error === "no_session") {
+            /* Сервер — единственный источник правды о сессии.
+               Ответ «гость» сбрасывает фантомный стейт из localStorage. */
+            useAppStore.setState({ session: null } as any);
+          }
         } catch { /* сервер недоступен */ }
         try {
           const m = await fetch("/api/admin/me", { credentials: "include" }).then((x) => x.json());

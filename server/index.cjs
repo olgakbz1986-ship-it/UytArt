@@ -508,7 +508,14 @@ app.post("/api/auth/logout", async (req, res) => {
   res.clearCookie(REF_COOKIE, cookieOpts(0, "/"));
   res.json({ ok: true });
 });
-app.get("/api/auth/me", guard, async (req, res) => {
+/* Разведочный GET: отсутствие сессии — нормальный ответ «гость», не ошибка.
+     Токен присутствует, но невалиден/истёк — 401 сохраняется: сигнал к ротации. */
+function softGate(req, res, next) {
+  const tok = req.cookies?.[COOKIE] || String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!tok) return res.status(200).json({ ok: false, error: "no_session" });
+  return next();
+}
+app.get("/api/auth/me", softGate, async (req, res) => {
   const u = await db.byId(req.userId);
   if (!u) return res.status(404).json({ error: "gone" });
   let tariff = null;

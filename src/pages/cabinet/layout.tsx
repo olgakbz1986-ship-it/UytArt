@@ -118,13 +118,14 @@ export function DataTable<T extends Record<string, any>>({ cols, rows, onRow, ro
   cols: { key: string; title: string; render?: (r: T) => ReactNode; mono?: boolean; right?: boolean }[];
   rows: T[]; onRow?: (r: T) => void; rowKey?: (r: T) => string; empty?: ReactNode;
 }) {
-  if (!rows.length) return empty || <EmptyState title="Нет данных" why="В текущей выборке объектов нет. Измените фильтры или дождитесь поступления данных." />;
+  if (!Array.isArray(rows) || rows.length === 0) return empty || <EmptyState title="Нет данных" why="В текущей выборке объектов нет. Измените фильтры или дождитесь поступления данных." />;
+  const safeCols = Array.isArray(cols) ? cols : [];
   return (
     <div className="overflow-x-auto -mx-1">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-left text-[11.5px] uppercase tracking-wide text-ink-mute border-b border-line">
-            {cols.map((c) => <th key={c.key} className={cn("py-2 px-3 font-bold", c.right && "text-right")}>{c.title}</th>)}
+            {safeCols.map((c) => <th key={c.key} className={cn("py-2 px-3 font-bold", c.right && "text-right")}>{c.title}</th>)}
           </tr>
         </thead>
         <tbody>
