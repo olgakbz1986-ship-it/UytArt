@@ -1530,7 +1530,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
     { id: "finance" as const, label: "Финансы", icon: Wallet },
     { id: "analytics" as const, label: "Аналитика", icon: BarChart3, locked: plan.analytics === "basic" },
     { id: "team" as const, label: "Команда", icon: Users, locked: plan.team === 0 },
-    { id: "digital" as const, label: "Цифровые товары", icon: Sparkles },
+  // УДАЛЕНО: цифровые товары теперь — секция внутри «Товары». Было: { id: "digital" as const, label: "Цифровые товары", icon: Sparkles },
     { id: "settings" as const, label: "Настройки", icon: UserPlus },
   ];
 
@@ -1748,6 +1748,115 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === "products" && (
+        <div className="fade-up mt-14">
+          <div className="flex items-center gap-3 mb-5 flex-wrap">
+            <span className="w-11 h-11 rounded-2xl bg-dark text-cream flex items-center justify-center"><Sparkles size={20} /></span>
+            <div className="flex-1 min-w-[200px]">
+              <h2 className="font-display font-bold text-[24px] text-ink">Цифровые товары</h2>
+              <p className="text-[13px] text-ink-soft">Сайты и шаблоны, промты, скиллы, ИИ-агенты и подписки — с защитой файлов и автоматической выдачей доступа.</p>
+            </div>
+            <Btn variant="primary" onClick={() => { setDigitalEditId(null); setDigitalWizardOpen(true); }}>+ Создать цифровой товар</Btn>
+          </div>
+
+          {/* дашборд: 4 метрики (§9) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            {(() => {
+              const monthKey = new Date().toISOString().slice(0, 7);
+              const myPur = digitalPurchasesAll.filter((pu) => digitalProducts.some((d) => d.id === pu.productId));
+              const revenue = digitalProducts.reduce((a, d) => a + d.stats.revenue, 0);
+              const monthSales = myPur.filter((pu) => pu.purchasedAt.slice(0, 7) === monthKey).length;
+              const downloads = digitalProducts.reduce((a, d) => a + d.stats.downloads, 0);
+              const rated = digitalProducts.filter((d) => d.stats.rating > 0);
+              const avgRating = rated.length ? (rated.reduce((a, d) => a + d.stats.rating, 0) / rated.length) : 0;
+              const cards = [
+                ["Доход (всего)", fmt(revenue) + " ₽"],
+                ["Продажи за месяц", String(monthSales)],
+                ["Скачиваний", String(downloads)],
+                ["Средний рейтинг", avgRating ? avgRating.toFixed(1) + " ★" : "—"],
+              ];
+              return cards.map(([l, v]) => (
+                <div key={l} className="bg-surface border border-line-soft rounded-2xl shadow-card p-4">
+                  <p className="text-[11px] font-bold text-ink-mute uppercase mb-1">{l}</p>
+                  <p className="font-display font-bold text-[20px] text-ink">{v}</p>
+                </div>
+              ));
+            })()}
+          </div>
+
+          {digitalProducts.length === 0 ? (
+            <div className="bg-surface border border-dashed border-line rounded-2xl p-10 text-center">
+              <p className="text-[40px] mb-2">📦</p>
+              <p className="font-display font-bold text-[18px] text-ink mb-1">Пока нет цифровых продуктов</p>
+              <p className="text-[13px] text-ink-soft mb-5">Создайте первый продукт: файл хранится в защищённом хранилище и выдаётся покупателю только после оплаты.</p>
+              <Btn variant="primary" onClick={() => { setDigitalEditId(null); setDigitalWizardOpen(true); }}>Создать цифровой товар</Btn>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {digitalProducts.map((d) => {
+                const meta = DIGITAL_TYPE_META[d.type];
+                const buyers = digitalPurchasesAll.filter((pu) => pu.productId === d.id);
+                return (
+                  <div key={d.id} className={`bg-surface border rounded-2xl shadow-card p-4 flex gap-4 flex-wrap sm:flex-nowrap items-start ${d.status === "archived" ? "border-line opacity-70" : "border-line-soft"}`}>
+                    <div className="w-20 h-20 shrink-0 rounded-xl overflow-hidden bg-line-soft flex items-center justify-center text-[26px]">
+                      {d.previewUrl ? <img src={d.previewUrl} alt="" className="w-full h-full object-cover" /> : meta.icon}
+                    </div>
+                    <div className="flex-1 min-w-[220px]">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full ${meta.accentClass}`}>{meta.icon} {meta.label}</span>
+                        <span className="text-[11px] text-ink-mute">v{d.version}</span>
+                        {d.status === "archived" && <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-line-soft text-ink-mute">Снят с продажи</span>}
+                      </div>
+                      <p className="font-display font-bold text-[15px] text-ink leading-snug break-words">{d.title}</p>
+                      <p className="text-[12px] text-ink-mute mt-1">
+                        {fmt(d.price)} ₽ · продаж: {d.stats.salesCount} · скачиваний: {d.stats.downloads} · доход: {fmt(d.stats.revenue)} ₽{d.stats.rating ? ` · ${d.stats.rating.toFixed(1)}★` : ""}
+                      </p>
+                    </div>
+                    <div className="flex gap-2 flex-wrap items-start w-full sm:w-auto">
+                      <Btn size="sm" variant="outline" onClick={() => { setDigitalEditId(d.id); setDigitalWizardOpen(true); }}>Редактировать</Btn>
+                      <Btn size="sm" variant="outline" onClick={() => { setDigitalEditId(d.id); setDigitalVersionOpen(true); }}>Новая версия</Btn>
+                      {d.status === "published" && (
+                        <Btn size="sm" variant="ghost" onClick={() => { if (confirm("Снять продукт с продажи? Покупатели сохранят доступ к уже купленным версиям.")) archiveDigitalProduct(d.id); }}>Снять с продажи</Btn>
+                      )}
+                      <Btn size="sm" variant="ghost" onClick={() => setDigitalAnalyticsId(d.id)}>Аналитика</Btn>
+                    </div>
+                    {buyers.length > 0 && (
+                      <div className="w-full border-t border-line-soft pt-2 text-[11px] text-ink-mute">
+                        Последние покупки: {buyers.slice(0, 3).map((b) => new Date(b.purchasedAt).toLocaleDateString("ru-RU")).join(", ")}{buyers.length > 3 ? ` и ещё ${buyers.length - 3}` : ""}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <DigitalProductWizard open={digitalWizardOpen} editId={digitalEditId}
+            onClose={(createdId) => {
+              setDigitalWizardOpen(false); setDigitalEditId(null);
+              if (createdId) { useNotifyStore.getState().push({ kind: "report", title: "Цифровой товар опубликован", text: "Продукт появился в каталоге «Цифровые товары».", deepLink: "#/catalog" }); }
+            }} />
+
+          {/* упрощённая форма новой версии (§9, §11) */}
+          {digitalVersionOpen && (() => {
+            const d = digitalProducts.find((x) => x.id === digitalEditId);
+            if (!d) return null;
+            return (
+              <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setDigitalVersionOpen(false)}>
+                <div className="bg-surface rounded-t-2xl sm:rounded-2xl shadow-lift w-full sm:max-w-[440px] p-6" onClick={(e) => e.stopPropagation()}>
+                  <h3 className="font-display font-bold text-[18px] text-ink mb-1">Новая версия: {d.title}</h3>
+                  <p className="text-[12px] text-ink-mute mb-4">Текущая версия — {d.version}. Все покупатели получат уведомление и бесплатный доступ к обновлению.</p>
+                  <DigitalVersionForm product={d} onDone={() => { setDigitalVersionOpen(false); setDigitalEditId(null); }} />
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* аналитика продукта + CSV (§9) */}
+          {digitalAnalyticsId && <DigitalAnalyticsModal productId={digitalAnalyticsId} onClose={() => setDigitalAnalyticsId(null)} />}
         </div>
       )}
 
@@ -2242,114 +2351,6 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
           ЦИФРОВЫЕ ТОВАРЫ — раздел продавца (ТЗ §9)
           Дашборд метрик + список продуктов + мастер создания.
           ============================================================ */}
-      {tab === "digital" && (
-        <div className="fade-up">
-          <div className="flex items-center gap-3 mb-5 flex-wrap">
-            <span className="w-11 h-11 rounded-2xl bg-dark text-cream flex items-center justify-center"><Sparkles size={20} /></span>
-            <div className="flex-1 min-w-[200px]">
-              <h2 className="font-display font-bold text-[24px] text-ink">Цифровые товары</h2>
-              <p className="text-[13px] text-ink-soft">Сайты и шаблоны, промты, скиллы, ИИ-агенты и подписки — с защитой файлов и автоматической выдачей доступа.</p>
-            </div>
-            <Btn variant="primary" onClick={() => { setDigitalEditId(null); setDigitalWizardOpen(true); }}>+ Создать цифровой товар</Btn>
-          </div>
-
-          {/* дашборд: 4 метрики (§9) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-            {(() => {
-              const monthKey = new Date().toISOString().slice(0, 7);
-              const myPur = digitalPurchasesAll.filter((pu) => digitalProducts.some((d) => d.id === pu.productId));
-              const revenue = digitalProducts.reduce((a, d) => a + d.stats.revenue, 0);
-              const monthSales = myPur.filter((pu) => pu.purchasedAt.slice(0, 7) === monthKey).length;
-              const downloads = digitalProducts.reduce((a, d) => a + d.stats.downloads, 0);
-              const rated = digitalProducts.filter((d) => d.stats.rating > 0);
-              const avgRating = rated.length ? (rated.reduce((a, d) => a + d.stats.rating, 0) / rated.length) : 0;
-              const cards = [
-                ["Доход (всего)", fmt(revenue) + " ₽"],
-                ["Продажи за месяц", String(monthSales)],
-                ["Скачиваний", String(downloads)],
-                ["Средний рейтинг", avgRating ? avgRating.toFixed(1) + " ★" : "—"],
-              ];
-              return cards.map(([l, v]) => (
-                <div key={l} className="bg-surface border border-line-soft rounded-2xl shadow-card p-4">
-                  <p className="text-[11px] font-bold text-ink-mute uppercase mb-1">{l}</p>
-                  <p className="font-display font-bold text-[20px] text-ink">{v}</p>
-                </div>
-              ));
-            })()}
-          </div>
-
-          {digitalProducts.length === 0 ? (
-            <div className="bg-surface border border-dashed border-line rounded-2xl p-10 text-center">
-              <p className="text-[40px] mb-2">📦</p>
-              <p className="font-display font-bold text-[18px] text-ink mb-1">Пока нет цифровых продуктов</p>
-              <p className="text-[13px] text-ink-soft mb-5">Создайте первый продукт: файл хранится в защищённом хранилище и выдаётся покупателю только после оплаты.</p>
-              <Btn variant="primary" onClick={() => { setDigitalEditId(null); setDigitalWizardOpen(true); }}>Создать цифровой товар</Btn>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {digitalProducts.map((d) => {
-                const meta = DIGITAL_TYPE_META[d.type];
-                const buyers = digitalPurchasesAll.filter((pu) => pu.productId === d.id);
-                return (
-                  <div key={d.id} className={`bg-surface border rounded-2xl shadow-card p-4 flex gap-4 flex-wrap sm:flex-nowrap items-start ${d.status === "archived" ? "border-line opacity-70" : "border-line-soft"}`}>
-                    <div className="w-20 h-20 shrink-0 rounded-xl overflow-hidden bg-line-soft flex items-center justify-center text-[26px]">
-                      {d.previewUrl ? <img src={d.previewUrl} alt="" className="w-full h-full object-cover" /> : meta.icon}
-                    </div>
-                    <div className="flex-1 min-w-[220px]">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full ${meta.accentClass}`}>{meta.icon} {meta.label}</span>
-                        <span className="text-[11px] text-ink-mute">v{d.version}</span>
-                        {d.status === "archived" && <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-line-soft text-ink-mute">Снят с продажи</span>}
-                      </div>
-                      <p className="font-display font-bold text-[15px] text-ink leading-snug break-words">{d.title}</p>
-                      <p className="text-[12px] text-ink-mute mt-1">
-                        {fmt(d.price)} ₽ · продаж: {d.stats.salesCount} · скачиваний: {d.stats.downloads} · доход: {fmt(d.stats.revenue)} ₽{d.stats.rating ? ` · ${d.stats.rating.toFixed(1)}★` : ""}
-                      </p>
-                    </div>
-                    <div className="flex gap-2 flex-wrap items-start w-full sm:w-auto">
-                      <Btn size="sm" variant="outline" onClick={() => { setDigitalEditId(d.id); setDigitalWizardOpen(true); }}>Редактировать</Btn>
-                      <Btn size="sm" variant="outline" onClick={() => { setDigitalEditId(d.id); setDigitalVersionOpen(true); }}>Новая версия</Btn>
-                      {d.status === "published" && (
-                        <Btn size="sm" variant="ghost" onClick={() => { if (confirm("Снять продукт с продажи? Покупатели сохранят доступ к уже купленным версиям.")) archiveDigitalProduct(d.id); }}>Снять с продажи</Btn>
-                      )}
-                      <Btn size="sm" variant="ghost" onClick={() => setDigitalAnalyticsId(d.id)}>Аналитика</Btn>
-                    </div>
-                    {buyers.length > 0 && (
-                      <div className="w-full border-t border-line-soft pt-2 text-[11px] text-ink-mute">
-                        Последние покупки: {buyers.slice(0, 3).map((b) => new Date(b.purchasedAt).toLocaleDateString("ru-RU")).join(", ")}{buyers.length > 3 ? ` и ещё ${buyers.length - 3}` : ""}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <DigitalProductWizard open={digitalWizardOpen} editId={digitalEditId}
-            onClose={(createdId) => {
-              setDigitalWizardOpen(false); setDigitalEditId(null);
-              if (createdId) { useNotifyStore.getState().push({ kind: "report", title: "Цифровой товар опубликован", text: "Продукт появился в каталоге «Цифровые товары».", deepLink: "#/catalog" }); }
-            }} />
-
-          {/* упрощённая форма новой версии (§9, §11) */}
-          {digitalVersionOpen && (() => {
-            const d = digitalProducts.find((x) => x.id === digitalEditId);
-            if (!d) return null;
-            return (
-              <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setDigitalVersionOpen(false)}>
-                <div className="bg-surface rounded-t-2xl sm:rounded-2xl shadow-lift w-full sm:max-w-[440px] p-6" onClick={(e) => e.stopPropagation()}>
-                  <h3 className="font-display font-bold text-[18px] text-ink mb-1">Новая версия: {d.title}</h3>
-                  <p className="text-[12px] text-ink-mute mb-4">Текущая версия — {d.version}. Все покупатели получат уведомление и бесплатный доступ к обновлению.</p>
-                  <DigitalVersionForm product={d} onDone={() => { setDigitalVersionOpen(false); setDigitalEditId(null); }} />
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* аналитика продукта + CSV (§9) */}
-          {digitalAnalyticsId && <DigitalAnalyticsModal productId={digitalAnalyticsId} onClose={() => setDigitalAnalyticsId(null)} />}
-        </div>
-      )}
 
                 <ProductWizard_v2 open={wizardOpen} onClose={() => { setWizardOpen(false); setWizardPrefill(null); }} initialData={wizardPrefill} />
                                                   

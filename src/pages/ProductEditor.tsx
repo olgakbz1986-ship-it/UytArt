@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, DigitalProductFields } from "../components/DigitalProductWizard";
+import { useDigitalStore } from "../lib/digital";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Upload, Check, Save, Send, Download, Star, RefreshCw } from "lucide-react";
 import { useSellerAccount, useSellerReg } from "../lib/seller";
@@ -15,6 +17,7 @@ import { Field } from "../components/ui";
 type Media = { type: "image" | "video"; url: string; name: string };
 
 type Draft = {
+  kind?: "physical" | "digital";
   media: Media[];
   name: string;
   category: string;
@@ -44,6 +47,7 @@ type Draft = {
 };
 
 const empty: Draft = {
+  kind: "physical",
   media: [],
   name: "",
   category: CATEGORIES[0]?.name || "",
@@ -99,6 +103,8 @@ export function ProductEditorPage() {
   const autoSaveTimerRef = useRef<number | null>(null);
 
   const [draft, setDraft] = useState<Draft>(empty);
+  const [dig, setDigState] = useState<any>({ ...DIGITAL_EMPTY() });
+  const digSet = (k: string, v: any) => setDigState((p: any) => ({ ...p, [k]: v }));
   const [forceRender, setForceRender] = useState<number>(0);
   const [videoDuration, setVideoDuration] = useState<number>(0);
   const [descTouched, setDescTouched] = useState(false);
@@ -561,6 +567,27 @@ export function ProductEditorPage() {
   };
 
   const handlePublish = () => {
+    /* Цифровой товар: публикация через useDigitalStore — тот же путь, что в мастере */
+    if (draft.kind === "digital") {
+      const errs: string[] = [];
+      if (!dig.type) errs.push("Выберите формат цифрового продукта.");
+      if ((dig.title || "").trim().length < 5) errs.push("Заголовок: минимум 5 символов.");
+      if ((dig.description || "").trim().length < 20) errs.push("Описание: минимум 20 символов.");
+      if (dig.price === "" || !(Number(dig.price) >= 0 && Number(dig.price) <= 1000000)) errs.push("Цена: число от 0 до 1 000 000.");
+      if (dig.type === "prompt" && !(dig.systemPrompt || "").trim()) errs.push("Заполните системный промт.");
+      if (dig.type === "agent" && !(dig.agentConfig || "").trim()) errs.push("Заполните конфигурацию агента.");
+      if (!dig.fileUrl) errs.push("Загрузите файл продукта.");
+      if (!dig.previewUrl) errs.push("Загрузите изображение превью (png/jpg).");
+      if (errs.length) { alert(errs.join("\n")); return; }
+      const base = buildDigitalPayload(dig);
+      const store = useDigitalStore.getState();
+      const created = store.createProduct(base as any);
+      if (!created) { alert("Создание доступно только верифицированному продавцу."); return; }
+      setDigState({ ...DIGITAL_EMPTY() });
+      setPublished(true);
+      alert("Цифровой товар опубликован! Он появился в разделе «Цифровые товары» кабинета.");
+      return;
+    }
     if (!draft.name.trim() || !draft.price || draft.media.length === 0) {
       alert("Заполните название, цену и загрузите хотя бы одно фото");
       return;
@@ -779,6 +806,7 @@ export function ProductEditorPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* БЛОК 1: МЕДИА */}
+        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div className="flex items-center gap-2">
@@ -812,6 +840,7 @@ export function ProductEditorPage() {
           </div>
           <p className="text-[11px] text-ink-mute bg-cream p-3 rounded-lg">💡 Совет: используйте качественные фото с разных ракурсов при хорошем освещении — так товар выглядит дороже и получает больше заказов.</p>
         </section>
+        )}
 
         {/* БЛОК 2: ОСНОВНАЯ ИНФОРМАЦИЯ */}
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
@@ -821,6 +850,27 @@ export function ProductEditorPage() {
           </div>
           
           <div className="space-y-4">
+            <Field label="Тип товара">
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setDraft({ ...draft, kind: "physical" })} disabled={!!id}
+                  className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-line-soft text-ink-mute hover:border-line" : "border-accent bg-accent/10 text-ink"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>📦 Физический</button>
+                <button type="button" onClick={() => setDraft({ ...draft, kind: "digital" })} disabled={!!id}
+                  className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-accent bg-accent/10 text-ink" : "border-line-soft text-ink-mute hover:border-line"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>✨ Цифровой</button>
+              </div>
+              {!!id && <p className="text-[11px] text-ink-mute mt-1">Тип существующего товара не меняется.</p>}
+            </Field>
+            {draft.kind === "digital" && (
+              <div className="rounded-2xl border border-line-soft bg-cream/60 p-4 space-y-5">
+                <p className="text-[12.5px] text-ink-soft"><b>Цифровой товар.</b> Файл хранится в защищённой зоне сервера и выдаётся покупателю только после оплаты через временную ссылку.</p>
+                <div>
+                  <p className="text-[12px] font-bold text-ink-mute uppercase mb-2">Формат продукта</p>
+                  <DigitalTypeCards value={dig.type} onChange={(t: string) => digSet("type", t)} />
+                </div>
+                <DigitalProductBasics d={dig} set={digSet} />
+                <DigitalProductFields d={dig} set={digSet} editing={false} showFiles showTypeFields />
+              </div>
+            )}
+            {draft.kind === "physical" && (<>
             <Field label="Название товара *" hint="Минимум 3 символа. Используйте ключевые слова">
               <input className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Например: Ваза керамическая «Утро» в стиле бохо, 25 см" maxLength={120} />
             </Field>
@@ -846,11 +896,13 @@ export function ProductEditorPage() {
               </Field>
             </div>
 
+            </>)}
           </div>
 
 </section>
 
         {/* БЛОК 3: ХАРАКТЕРИСТИКИ */}
+        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div className="flex items-center gap-2">
@@ -865,8 +917,10 @@ export function ProductEditorPage() {
 
 <SpecGroupsEditor key={draft.category} category={draft.category} sub={draft.subcategory} material={draft.materials[0] || ""} specs={draft.specs} onChange={(next) => setDraft({ ...draft, specs: next })} basic={{ material: draft.materials[0] || "", color: draft.color, style: draft.style, size: draft.size, weight: draft.weight, matLabel, show: { mat: showMat, style: showStyle, color: showColor, size: showSize, weight: showWeight }, onChange: (patch) => setDraft({ ...draft, ...(patch.material !== undefined ? { materials: [patch.material] } : {}), ...(patch.color !== undefined ? { color: patch.color } : {}), ...(patch.style !== undefined ? { style: patch.style } : {}), ...(patch.size !== undefined ? { size: patch.size } : {}), ...(patch.weight !== undefined ? { weight: patch.weight } : {}) }) }} />
         </section>
+        )}
 
         {/* БЛОК 4: ЛОГИСТИКА */}
+        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center gap-2 mb-4">
             <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">4</span>
@@ -930,9 +984,11 @@ export function ProductEditorPage() {
             <p className="text-[11px] text-ink-soft mt-1">В карточке товара покупателю из этих городов будет показано подтверждение возможности монтажа и ориентировочные сроки установки.</p>
           </div>
         </section>
+        )}
 
         {/* БЛОК 5: ПРЕДПРОСМОТР */}
         {/* БЛОК 5: ОПИСАНИЕ (AI-КОМПОЗИТОР) */}
+        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div className="flex items-center gap-2">
@@ -1000,7 +1056,9 @@ export function ProductEditorPage() {
             </Field>
           </div>
         </section>
+        )}
 
+        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
@@ -1232,6 +1290,7 @@ export function ProductEditorPage() {
             />
           )}
         </section>
+        )}
 
         {/* Кнопки публикации */}
         <div className="flex gap-3 pb-8">

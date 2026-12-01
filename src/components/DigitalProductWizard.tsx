@@ -33,7 +33,7 @@ const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> 
   { t: "subscription", title: "Подписка на каталог", desc: "Право доступа к подборке продуктов на период." },
   { t: "3d_model", title: "3D-модель", desc: "STL, 3MF и OBJ для 3D-печати и ЧПУ. Покупатель скачивает файл после оплаты." },];
 
-const emptyDraft = () => ({
+export const emptyDraft = () => ({
   type: "" as DigitalProductType | "",
   title: "", description: "", price: "", licenseType: "personal" as LicenseType, version: "1.0",
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
@@ -49,6 +49,218 @@ interface Props {
   open: boolean;
   editId: string | null;          /* id продукта в режиме редактирования */
   onClose: (createdId?: string) => void;
+}
+
+export function buildDigitalPayload(d: any) {
+    const base: Partial<DigitalProduct> & Record<string, unknown> = {
+      type: d.type as DigitalProductType, title: d.title.trim(), description: d.description.trim(),
+      price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
+      fileUrl: d.fileUrl, previewUrl: d.previewUrl, testDriveLimit: Number(d.testDriveLimit) || 2,
+    };
+    if (d.type === "site") Object.assign(base, { techStack: splitList(d.techStack), demoUrl: d.demoUrl.trim() || undefined, includesSourceCode: d.includesSourceCode });
+    if (d.type === "prompt") Object.assign(base, { systemPrompt: d.systemPrompt, exampleInputs: d.exampleInputs.filter(Boolean), exampleOutputs: d.exampleOutputs.filter(Boolean), targetAI: d.targetAI });
+    if (d.type === "skill") Object.assign(base, { skillFormat: d.skillFormat, compatibleAgents: splitList(d.compatibleAgents), documentation: d.documentation });
+    if (d.type === "agent") Object.assign(base, { agentConfig: safeJson(d.agentConfig), modelProvider: d.modelProvider, requiresHosting: d.requiresHosting, monthlyTokenLimit: Number(d.monthlyTokenLimit) || 0 });
+    if (d.type === "subscription") Object.assign(base, { billingCycle: d.billingCycle, includedProducts: splitList(d.includedProducts), tier: d.tier, features: d.features.split("\n").map((x) => x.trim()).filter(Boolean) });
+  return base;
+}
+
+export function DigitalTypeCards({ value, onChange }: { value: string; onChange: (t: string) => void }) {
+  return (
+            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-3">
+              {TYPE_CARDS.map((c) => {
+                const meta = DIGITAL_TYPE_META[c.t];
+                const sel = value === c.t;
+                return (
+                  <button type="button" key={c.t} onClick={() => onChange(c.t)}
+                    className={`text-left rounded-2xl border p-4 min-h-[44px] transition-all cursor-pointer ${sel ? "border-transparent ring-2 shadow-lift" : "border-line-soft bg-surface hover:-translate-y-0.5"}`}
+                    style={sel ? { ["--tw-ring-color" as string]: "var(--color-accent)", background: "var(--color-dark)", color: "var(--color-cream)" } : undefined}>
+                    <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full mb-2 ${meta.accentClass}`}>{meta.icon} {meta.label}</span>
+                    <p className="font-display font-bold text-[15px] mb-1">{c.title}</p>
+                    <p className={`text-[12px] ${sel ? "opacity-80" : "text-ink-soft"}`}>{c.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+  );
+}
+
+export function DigitalProductBasics({ d, set }: any) {
+  return (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Заголовок (5–100 символов)" required>
+                <input className="field" value={d.title} onChange={(e) => set("title", e.target.value)} maxLength={100} placeholder="Напр.: GPT-промт «Юридический анализ договоров»" />
+              </Field>
+              <Field label="Описание (20–2000 символов)" required>
+                <textarea className="field min-h-[120px]" value={d.description} onChange={(e) => set("description", e.target.value)} maxLength={2000} placeholder="Что входит, для кого, как использовать…" />
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Цена, ₽ (0–1 000 000)" required>
+                  <input className="field" type="number" inputMode="numeric" min={0} max={1000000} value={d.price} onChange={(e) => set("price", e.target.value)} placeholder="990" />
+                </Field>
+                <Field label="Тип лицензии" required>
+                  <select className="field" value={d.licenseType} onChange={(e) => set("licenseType", e.target.value as LicenseType)}>
+                    {(Object.keys(LICENSE_LABELS) as LicenseType[]).map((l) => <option key={l} value={l}>{LICENSE_LABELS[l]}</option>)}
+                  </select>
+                </Field>
+              </div>
+              <Field label="Версия (major.minor)">
+                <input className="field" value={d.version} onChange={(e) => set("version", e.target.value)} placeholder="1.0" pattern="\d+\.\d+" />
+              </Field>
+              {(d.type === "prompt" || d.type === "agent") && (
+                <Field label="Лимит бесплатных тест-драйвов">
+                  <input className="field" type="number" inputMode="numeric" min={0} max={10} value={d.testDriveLimit} onChange={(e) => set("testDriveLimit", Number(e.target.value))} />
+                </Field>
+              )}
+            </div>
+  );
+}
+
+export function DigitalProductFields({ d, set, editing, showFiles, showTypeFields }: any) {
+  const [busy, setBusy] = useState(false);
+  const uploadProductFile = async (f: File) => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    const allowed = d.type ? ALLOWED_FILE_FORMATS[d.type as DigitalProductType] : [];
+    if (allowed.length && !allowed.includes(ext)) { alert(`Формат .${ext} недопустим для типа «${d.type}». Разрешены: ${allowed.join(", ")}`); return; }
+    setBusy(true);
+    try {
+      const buf = await f.arrayBuffer();
+      const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${d.type}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
+      });
+      const j = await r.json();
+      if (r.ok && j.fileUrl) set("fileUrl", j.fileUrl); else alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить файл");
+    } catch { alert("Сервер недоступен. Файл будет привязан локально (демо-режим)."); set("fileUrl", "local://" + f.name); }
+    set("fileName", f.name);
+    setBusy(false);
+  };
+
+  const uploadPreview = async (f: File) => {
+    if (!/image\/(png|jpeg)/.test(f.type)) { alert("Превью: только png или jpg"); return; }
+    setBusy(true);
+    try {
+      const buf = await f.arrayBuffer();
+      const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
+      });
+      const j = await r.json();
+      if (r.ok && j.previewUrl) set("previewUrl", j.previewUrl); else alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить превью");
+    } catch {
+      /* офлайн: генерируем data-URL с водяным знаком на canvas */
+      const url = await makeWatermarkedDataUrl(f);
+      set("previewUrl", url);
+    }
+    set("previewName", f.name);
+    setBusy(false);
+  };
+
+  return (
+    <>
+          {showFiles && (
+            <div className="space-y-5 max-w-[560px]">
+              <div className="rounded-2xl border border-line-soft p-4">
+                <p className="font-bold text-[13.5px] text-ink mb-1">Файл продукта (приватный)</p>
+                <p className="text-[12px] text-ink-mute mb-3">Хранится в защищённой зоне сервера вне публичного доступа. Покупатель получит его только через проверенную временную ссылку после оплаты.
+                  {d.type ? ` Допустимые форматы: ${ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(", ")}.` : ""}</p>
+                <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
+                  <span className="text-[22px]">🔒</span>
+                  <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : d.fileName || (editing ? "Оставить текущий файл" : "Выбрать файл…")}</span>
+                  <input type="file" className="hidden" accept={d.type ? "." + ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(",.") : undefined}
+                    onChange={(e) => e.target.files?.[0] && uploadProductFile(e.target.files[0])} />
+                </label>
+              </div>
+              <div className="rounded-2xl border border-line-soft p-4">
+                <p className="font-bold text-[13.5px] text-ink mb-1">Превью (публичное, png/jpg)</p>
+                <p className="text-[12px] text-ink-mute mb-3">Видно всем в каталоге. Водяной знак Quantiform наносится автоматически.</p>
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1">
+                    <span className="text-[22px]">🖼️</span>
+                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать изображение…"}</span>
+                    <input type="file" accept="image/png,image/jpeg" className="hidden"
+                      onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
+                  </label>
+                  {d.previewUrl && <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showTypeFields && d.type === "prompt" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Системный промт (скрыт до покупки)" required>
+                <textarea className="field min-h-[140px] font-mono text-[12px]" value={d.systemPrompt} onChange={(e) => set("systemPrompt", e.target.value)} placeholder="Ты — опытный юрист…" />
+              </Field>
+              <ListEditor label="Примеры входных запросов" items={d.exampleInputs} onChange={(v) => set("exampleInputs", v)} placeholder="Вопрос клиента…" />
+              <ListEditor label="Примеры результатов" items={d.exampleOutputs} onChange={(v) => set("exampleOutputs", v)} placeholder="Ответ модели…" />
+              <Field label="Целевая модель ИИ">
+                <select className="field" value={d.targetAI} onChange={(e) => set("targetAI", e.target.value as TargetAIModel)}>
+                  {["gpt4", "claude", "midjourney", "stable-diffusion", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "site" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Технологии (через запятую)"><input className="field" value={d.techStack} onChange={(e) => set("techStack", e.target.value)} placeholder="React, Tailwind, Vite" /></Field>
+              <Field label="Ссылка на живое демо"><input className="field" type="url" inputMode="url" value={d.demoUrl} onChange={(e) => set("demoUrl", e.target.value)} placeholder="https://demo.example.ru" /></Field>
+              <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer min-h-[44px]">
+                <input type="checkbox" checked={d.includesSourceCode} onChange={(e) => set("includesSourceCode", e.target.checked)} className="w-4 h-4" />
+                Включить исходный код в архив
+              </label>
+            </div>
+          )}
+          {showTypeFields && d.type === "skill" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Формат скилла">
+                <select className="field" value={d.skillFormat} onChange={(e) => set("skillFormat", e.target.value as SkillFormat)}>
+                  {["json", "yaml", "python"].map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              </Field>
+              <Field label="Совместимые фреймворки (через запятую)"><input className="field" value={d.compatibleAgents} onChange={(e) => set("compatibleAgents", e.target.value)} placeholder="LangChain, CrewAI, AutoGen" /></Field>
+              <Field label="Документация по интеграции"><textarea className="field min-h-[120px]" value={d.documentation} onChange={(e) => set("documentation", e.target.value)} /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "agent" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Конфигурация агента (JSON)" required>
+                <textarea className="field min-h-[160px] font-mono text-[12px]" value={d.agentConfig} onChange={(e) => set("agentConfig", e.target.value)} />
+              </Field>
+              <Field label="Провайдер модели">
+                <select className="field" value={d.modelProvider} onChange={(e) => set("modelProvider", e.target.value as ModelProvider)}>
+                  {["openai", "local", "anthropic", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </Field>
+              <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer min-h-[44px]">
+                <input type="checkbox" checked={d.requiresHosting} onChange={(e) => set("requiresHosting", e.target.checked)} className="w-4 h-4" />
+                Требуется облачный хостинг
+              </label>
+              <Field label="Лимит токенов в месяц"><input className="field" type="number" inputMode="numeric" value={d.monthlyTokenLimit} onChange={(e) => set("monthlyTokenLimit", Number(e.target.value))} /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "subscription" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Цикл оплаты">
+                <select className="field" value={d.billingCycle} onChange={(e) => set("billingCycle", e.target.value as BillingCycle)}>
+                  <option value="monthly">Ежемесячно</option><option value="yearly">Ежегодно</option>
+                </select>
+              </Field>
+              <Field label={`Продукты в подписке (id через запятую)${myPurchasesForSubs.length ? ` · ваши: ${myPurchasesForSubs.map((p) => p.id).join(", ")}` : ""}`}>
+                <input className="field" value={d.includedProducts} onChange={(e) => set("includedProducts", e.target.value)} placeholder="dp-xxx, dp-yyy" />
+              </Field>
+              <Field label="Уровень тарифа">
+                <select className="field" value={d.tier} onChange={(e) => set("tier", e.target.value as SubscriptionTier)}>
+                  {["basic", "pro", "enterprise"].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </Field>
+              <Field label="Возможности (по одной на строку)"><textarea className="field min-h-[100px]" value={d.features} onChange={(e) => set("features", e.target.value)} /></Field>
+            </div>
+          )}
+          {showTypeFields && !d.type && <p className="text-[13px] text-ink-mute">Сначала выберите тип продукта (шаг 1).</p>}
+
+    </>
+  );
 }
 
 export function DigitalProductWizard({ open, editId, onClose }: Props) {
@@ -133,54 +345,16 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const prev = () => { setErrors([]); setStep((s) => Math.max(1, s - 1)); };
 
   /* ---------- загрузка файлов ---------- */
-  const uploadProductFile = async (f: File) => {
-    const ext = (f.name.split(".").pop() || "").toLowerCase();
-    const allowed = d.type ? ALLOWED_FILE_FORMATS[d.type as DigitalProductType] : [];
-    if (allowed.length && !allowed.includes(ext)) { alert(`Формат .${ext} недопустим для типа «${d.type}». Разрешены: ${allowed.join(", ")}`); return; }
-    setBusy(true);
-    try {
-      const buf = await f.arrayBuffer();
-      const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${d.type}`, {
-        method: "POST", headers: { "Content-Type": "application/octet-stream" }, credentials: "include", body: buf,
-      });
-      const j = await r.json();
-      if (j.ok) set("fileUrl", j.fileUrl); else alert(j.error === "not_auth" ? "Нужна авторизация" : "Не удалось загрузить файл");
-    } catch { alert("Сервер недоступен. Файл будет привязан локально (демо-режим)."); set("fileUrl", "local://" + f.name); }
-    set("fileName", f.name);
-    setBusy(false);
-  };
-
-  const uploadPreview = async (f: File) => {
-    if (!/image\/(png|jpeg)/.test(f.type)) { alert("Превью: только png или jpg"); return; }
-    setBusy(true);
-    try {
-      const buf = await f.arrayBuffer();
-      const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
-        method: "POST", headers: { "Content-Type": "application/octet-stream" }, credentials: "include", body: buf,
-      });
-      const j = await r.json();
-      if (j.ok) set("previewUrl", j.previewUrl); else alert("Не удалось загрузить превью");
-    } catch {
-      /* офлайн: генерируем data-URL с водяным знаком на canvas */
-      const url = await makeWatermarkedDataUrl(f);
-      set("previewUrl", url);
-    }
-    set("previewName", f.name);
-    setBusy(false);
+  const bufToBase64 = (buf: ArrayBuffer): string => {
+    const bytes = new Uint8Array(buf);
+    let bin = ""; const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    return btoa(bin);
   };
 
   const publish = async () => {
     setBusy(true);
-    const base: Partial<DigitalProduct> & Record<string, unknown> = {
-      type: d.type as DigitalProductType, title: d.title.trim(), description: d.description.trim(),
-      price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
-      fileUrl: d.fileUrl, previewUrl: d.previewUrl, testDriveLimit: Number(d.testDriveLimit) || 2,
-    };
-    if (d.type === "site") Object.assign(base, { techStack: splitList(d.techStack), demoUrl: d.demoUrl.trim() || undefined, includesSourceCode: d.includesSourceCode });
-    if (d.type === "prompt") Object.assign(base, { systemPrompt: d.systemPrompt, exampleInputs: d.exampleInputs.filter(Boolean), exampleOutputs: d.exampleOutputs.filter(Boolean), targetAI: d.targetAI });
-    if (d.type === "skill") Object.assign(base, { skillFormat: d.skillFormat, compatibleAgents: splitList(d.compatibleAgents), documentation: d.documentation });
-    if (d.type === "agent") Object.assign(base, { agentConfig: safeJson(d.agentConfig), modelProvider: d.modelProvider, requiresHosting: d.requiresHosting, monthlyTokenLimit: Number(d.monthlyTokenLimit) || 0 });
-    if (d.type === "subscription") Object.assign(base, { billingCycle: d.billingCycle, includedProducts: splitList(d.includedProducts), tier: d.tier, features: d.features.split("\n").map((x) => x.trim()).filter(Boolean) });
+    const base = buildDigitalPayload(d);
 
     let resultId: string | undefined;
     if (editing) {
@@ -229,154 +403,12 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
             </div>
           )}
 
-          {step === 1 && (
-            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-3">
-              {TYPE_CARDS.map((c) => {
-                const meta = DIGITAL_TYPE_META[c.t];
-                const sel = d.type === c.t;
-                return (
-                  <button type="button" key={c.t} onClick={() => set("type", c.t)}
-                    className={`text-left rounded-2xl border p-4 min-h-[44px] transition-all cursor-pointer ${sel ? "border-transparent ring-2 shadow-lift" : "border-line-soft bg-surface hover:-translate-y-0.5"}`}
-                    style={sel ? { ["--tw-ring-color" as string]: "var(--color-accent)", background: "var(--color-dark)", color: "var(--color-cream)" } : undefined}>
-                    <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full mb-2 ${meta.accentClass}`}>{meta.icon} {meta.label}</span>
-                    <p className="font-display font-bold text-[15px] mb-1">{c.title}</p>
-                    <p className={`text-[12px] ${sel ? "opacity-80" : "text-ink-soft"}`}>{c.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => set("type", t)} />}
 
-          {step === 2 && (
-            <div className="space-y-4 max-w-[560px]">
-              <Field label="Заголовок (5–100 символов)" required>
-                <input className="field" value={d.title} onChange={(e) => set("title", e.target.value)} maxLength={100} placeholder="Напр.: GPT-промт «Юридический анализ договоров»" />
-              </Field>
-              <Field label="Описание (20–2000 символов)" required>
-                <textarea className="field min-h-[120px]" value={d.description} onChange={(e) => set("description", e.target.value)} maxLength={2000} placeholder="Что входит, для кого, как использовать…" />
-              </Field>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Цена, ₽ (0–1 000 000)" required>
-                  <input className="field" type="number" inputMode="numeric" min={0} max={1000000} value={d.price} onChange={(e) => set("price", e.target.value)} placeholder="990" />
-                </Field>
-                <Field label="Тип лицензии" required>
-                  <select className="field" value={d.licenseType} onChange={(e) => set("licenseType", e.target.value as LicenseType)}>
-                    {(Object.keys(LICENSE_LABELS) as LicenseType[]).map((l) => <option key={l} value={l}>{LICENSE_LABELS[l]}</option>)}
-                  </select>
-                </Field>
-              </div>
-              <Field label="Версия (major.minor)">
-                <input className="field" value={d.version} onChange={(e) => set("version", e.target.value)} placeholder="1.0" pattern="\d+\.\d+" />
-              </Field>
-              {(d.type === "prompt" || d.type === "agent") && (
-                <Field label="Лимит бесплатных тест-драйвов">
-                  <input className="field" type="number" inputMode="numeric" min={0} max={10} value={d.testDriveLimit} onChange={(e) => set("testDriveLimit", Number(e.target.value))} />
-                </Field>
-              )}
-            </div>
-          )}
+          {step === 2 && <DigitalProductBasics d={d} set={set} />}
 
-          {step === 3 && (
-            <div className="space-y-5 max-w-[560px]">
-              <div className="rounded-2xl border border-line-soft p-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Файл продукта (приватный)</p>
-                <p className="text-[12px] text-ink-mute mb-3">Хранится в защищённой зоне сервера вне публичного доступа. Покупатель получит его только через проверенную временную ссылку после оплаты.
-                  {d.type ? ` Допустимые форматы: ${ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(", ")}.` : ""}</p>
-                <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
-                  <span className="text-[22px]">🔒</span>
-                  <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : d.fileName || (editing ? "Оставить текущий файл" : "Выбрать файл…")}</span>
-                  <input type="file" className="hidden" accept={d.type ? "." + ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(",.") : undefined}
-                    onChange={(e) => e.target.files?.[0] && uploadProductFile(e.target.files[0])} />
-                </label>
-              </div>
-              <div className="rounded-2xl border border-line-soft p-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Превью (публичное, png/jpg)</p>
-                <p className="text-[12px] text-ink-mute mb-3">Видно всем в каталоге. Водяной знак Quantiform наносится автоматически.</p>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1">
-                    <span className="text-[22px]">🖼️</span>
-                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать изображение…"}</span>
-                    <input type="file" accept="image/png,image/jpeg" className="hidden"
-                      onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
-                  </label>
-                  {d.previewUrl && <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 4 && d.type === "prompt" && (
-            <div className="space-y-4 max-w-[560px]">
-              <Field label="Системный промт (скрыт до покупки)" required>
-                <textarea className="field min-h-[140px] font-mono text-[12px]" value={d.systemPrompt} onChange={(e) => set("systemPrompt", e.target.value)} placeholder="Ты — опытный юрист…" />
-              </Field>
-              <ListEditor label="Примеры входных запросов" items={d.exampleInputs} onChange={(v) => set("exampleInputs", v)} placeholder="Вопрос клиента…" />
-              <ListEditor label="Примеры результатов" items={d.exampleOutputs} onChange={(v) => set("exampleOutputs", v)} placeholder="Ответ модели…" />
-              <Field label="Целевая модель ИИ">
-                <select className="field" value={d.targetAI} onChange={(e) => set("targetAI", e.target.value as TargetAIModel)}>
-                  {["gpt4", "claude", "midjourney", "stable-diffusion", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </Field>
-            </div>
-          )}
-          {step === 4 && d.type === "site" && (
-            <div className="space-y-4 max-w-[560px]">
-              <Field label="Технологии (через запятую)"><input className="field" value={d.techStack} onChange={(e) => set("techStack", e.target.value)} placeholder="React, Tailwind, Vite" /></Field>
-              <Field label="Ссылка на живое демо"><input className="field" type="url" inputMode="url" value={d.demoUrl} onChange={(e) => set("demoUrl", e.target.value)} placeholder="https://demo.example.ru" /></Field>
-              <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer min-h-[44px]">
-                <input type="checkbox" checked={d.includesSourceCode} onChange={(e) => set("includesSourceCode", e.target.checked)} className="w-4 h-4" />
-                Включить исходный код в архив
-              </label>
-            </div>
-          )}
-          {step === 4 && d.type === "skill" && (
-            <div className="space-y-4 max-w-[560px]">
-              <Field label="Формат скилла">
-                <select className="field" value={d.skillFormat} onChange={(e) => set("skillFormat", e.target.value as SkillFormat)}>
-                  {["json", "yaml", "python"].map((f) => <option key={f} value={f}>{f}</option>)}
-                </select>
-              </Field>
-              <Field label="Совместимые фреймворки (через запятую)"><input className="field" value={d.compatibleAgents} onChange={(e) => set("compatibleAgents", e.target.value)} placeholder="LangChain, CrewAI, AutoGen" /></Field>
-              <Field label="Документация по интеграции"><textarea className="field min-h-[120px]" value={d.documentation} onChange={(e) => set("documentation", e.target.value)} /></Field>
-            </div>
-          )}
-          {step === 4 && d.type === "agent" && (
-            <div className="space-y-4 max-w-[560px]">
-              <Field label="Конфигурация агента (JSON)" required>
-                <textarea className="field min-h-[160px] font-mono text-[12px]" value={d.agentConfig} onChange={(e) => set("agentConfig", e.target.value)} />
-              </Field>
-              <Field label="Провайдер модели">
-                <select className="field" value={d.modelProvider} onChange={(e) => set("modelProvider", e.target.value as ModelProvider)}>
-                  {["openai", "local", "anthropic", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </Field>
-              <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer min-h-[44px]">
-                <input type="checkbox" checked={d.requiresHosting} onChange={(e) => set("requiresHosting", e.target.checked)} className="w-4 h-4" />
-                Требуется облачный хостинг
-              </label>
-              <Field label="Лимит токенов в месяц"><input className="field" type="number" inputMode="numeric" value={d.monthlyTokenLimit} onChange={(e) => set("monthlyTokenLimit", Number(e.target.value))} /></Field>
-            </div>
-          )}
-          {step === 4 && d.type === "subscription" && (
-            <div className="space-y-4 max-w-[560px]">
-              <Field label="Цикл оплаты">
-                <select className="field" value={d.billingCycle} onChange={(e) => set("billingCycle", e.target.value as BillingCycle)}>
-                  <option value="monthly">Ежемесячно</option><option value="yearly">Ежегодно</option>
-                </select>
-              </Field>
-              <Field label={`Продукты в подписке (id через запятую)${myPurchasesForSubs.length ? ` · ваши: ${myPurchasesForSubs.map((p) => p.id).join(", ")}` : ""}`}>
-                <input className="field" value={d.includedProducts} onChange={(e) => set("includedProducts", e.target.value)} placeholder="dp-xxx, dp-yyy" />
-              </Field>
-              <Field label="Уровень тарифа">
-                <select className="field" value={d.tier} onChange={(e) => set("tier", e.target.value as SubscriptionTier)}>
-                  {["basic", "pro", "enterprise"].map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </Field>
-              <Field label="Возможности (по одной на строку)"><textarea className="field min-h-[100px]" value={d.features} onChange={(e) => set("features", e.target.value)} /></Field>
-            </div>
-          )}
-          {step === 4 && !d.type && <p className="text-[13px] text-ink-mute">Сначала выберите тип продукта (шаг 1).</p>}
-
+          {step === 3 && <DigitalProductFields d={d} set={set} editing={editing} showFiles showTypeFields={false} />}
+          {step === 4 && <DigitalProductFields d={d} set={set} editing={editing} showFiles={false} showTypeFields />}
           {step === 5 && (
             <div className="max-w-[560px] space-y-3">
               <SummaryRow l="Тип" v={d.type ? `${DIGITAL_TYPE_META[d.type as DigitalProductType].icon} ${DIGITAL_TYPE_META[d.type as DigitalProductType].label}` : "—"} />
@@ -478,10 +510,11 @@ export function DigitalVersionForm({ product, onDone }: { product: DigitalProduc
     try {
       const buf = await f.arrayBuffer();
       const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${product.type}`, {
-        method: "POST", headers: { "Content-Type": "application/octet-stream" }, credentials: "include", body: buf,
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
       });
       const j = await r.json();
-      setFileUrl(j.ok ? j.fileUrl : "local://" + f.name);
+      setFileUrl(r.ok && j.fileUrl ? j.fileUrl : "local://" + f.name);
     } catch { setFileUrl("local://" + f.name); }
     setFileName(f.name);
     setBusy(false);
