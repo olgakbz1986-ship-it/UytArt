@@ -722,13 +722,15 @@ module.exports = function registerAdmin(app, ctx) {
    Нет куки — гость (200). Кука обычного пользователя (scope=user) — не админ (200).
    Кука админа или нестандартный токен уходят в adminGuard без изменений:
    настоящий админ работает как раньше, его протухание остаётся честным 401. */
+  /* ИСПРАВЛЕНИЕ: softAdminGate теперь не только различает «не админ»,
+     но и ВЕРИФИЦИРУЕТ токен и ставит req.adminId — иначе /me искал
+     админа по undefined и всегда отвечал 401 «gone» сразу после входа. */
   function softAdminGate(req, res, next) {
-    const tok = req.cookies ? req.cookies[COOKIE] : (String(req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : null);
-    if (!tok) return res.status(200).json({ ok: false, error: "no_session" });
-    let scope = null;
-    try { scope = (jwt.decode(tok) || {}).scope || null; } catch (e) { scope = null; }
-    if (scope === "user") return res.status(200).json({ ok: false, error: "not_admin" });
-    return next();
+    const p = parseToken(req);
+    if (!p) return res.status(200).json({ ok: false, error: "no_session" });
+    if (p.scope === "user") return res.status(200).json({ ok: false, error: "not_admin" });
+    req.admin = p; req.adminId = p.sub;
+    next();
   }
   app.get("/api/admin/me", softAdminGate, async (req, res) => {
     const doc = await getStore();
