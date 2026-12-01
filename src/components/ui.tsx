@@ -217,7 +217,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 
 /* ---------- прогресс-бар ---------- */
 export function ProgressBar({ value, max, tone = "accent" }: { value: number; max: number; tone?: "accent" | "ai" | "success" }) {
-  const pct = Number.isFinite(max) && max > 0 ? Math.min(100, (value / max) * 100) : 100;
+  const pct = !Number.isFinite(max) || max <= 0 ? 0 : Math.min(100, (value / max) * 100);
   const colors = { accent: "bg-accent", ai: "bg-ai", success: "bg-success" };
   return (
     <div className="h-2 rounded-full bg-line-soft overflow-hidden">
