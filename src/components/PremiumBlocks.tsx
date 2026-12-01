@@ -390,10 +390,15 @@ function WhiteLabelInner() {
 }
 
 /* ---------- §5.6 Топ-позиции категорий ---------- */
+/* Стабильная пустая ссылка: getSnapshot обязан возвращать один и тот же
+   объект между рендерами — иначе useSyncExternalStore уходит в бесконечный
+   цикл (Maximum update depth exceeded), когда у продавца нет ни одного слота. */
+const EMPTY_SLOTS: any[] = [];
+
 export function TopPositionsBlock() {
   const f = useSellerFeatures();
   const uid = useAppStore((s) => s.session?.userId || "guest");
-  const slots = useTopSlots((s) => s.slots[uid] || []);
+  const slots = useTopSlots((s) => s.slots[uid] || EMPTY_SLOTS);
   const reserve = useTopSlots((s) => s.reserve);
   const release = useTopSlots((s) => s.release);
   const [cat, setCat] = useState(CATEGORIES[0].name);
