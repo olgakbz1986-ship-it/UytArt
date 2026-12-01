@@ -84,7 +84,7 @@ footer {
 
 /* touch-friendly: все кликабельные элементы — не меньше 44×44 px на устройствах с касанием */
 @media (pointer: coarse) {
-  button:not(.burger):not([class*="w-7"]):not([class*="w-8"]):not([class*="h-7"]):not([class*="h-8"]),
+  button:not(.burger):not(.qf-switch):not([class*="w-7"]):not([class*="w-8"]):not([class*="h-7"]):not([class*="h-8"]),
   a.btn-touch {
     min-height: 44px;
   }
