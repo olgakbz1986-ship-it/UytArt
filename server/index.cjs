@@ -523,6 +523,8 @@ function softGate(req, res, next) {
 }
 app.get("/api/auth/me", softGate, async (req, res) => {
   const u = await db.byId(req.userId);
+  /* Протухший/невалидный access — 401 (сигнал к ротации), не 404. */
+  if (!req.userId) return res.status(401).json({ ok: false, error: "token_expired" });
   if (!u) return res.status(404).json({ error: "gone" });
   let tariff = null;
   try { tariff = await tariffsCtx.tariffView(req.userId); } catch (e) { console.error("[ME TARIFF]", e); }
