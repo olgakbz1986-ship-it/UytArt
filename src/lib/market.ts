@@ -22,6 +22,7 @@ export const DIGITAL_TYPE_TO_CATEGORY: Record<DigitalProductType, { categoryId: 
   skill:        { categoryId: "ai_agents",       sub: "скиллы-для-голосовых-ассистентов" },
   agent:        { categoryId: "ai_agents",       sub: "готовые-ии-агенты" },
   subscription: { categoryId: "subscriptions",   sub: "подписка-на-ии-агентов-и-скиллы" },
+  "3d_model": { categoryId: "models_3d", sub: "STL для 3D-печати" },
 };
 
 /* Палитра градиентов-заглушек для карточек без превью */

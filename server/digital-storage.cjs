@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const SECRET = process.env.JWT_SECRET || 'quantiform-dev-secret';
 
 const DIGITAL_UPLOADS_DIR = path.join(__dirname, 'uploads', 'digital');
 const PUBLIC_PREVIEWS_DIR = path.join(__dirname, '..', 'public', 'previews');
@@ -31,15 +32,18 @@ module.exports = {
     return `/previews/${filename}`;
   },
   generatePresignedUrl: (filepath) => {
-    const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = Date.now() + 15 * 60 * 1000; // 15 минут
+    const token = crypto.createHmac('sha256', SECRET).update(filepath + '|' + expiresAt).digest('hex');
     return `${filepath}?token=${token}&expires=${expiresAt}`;
   },
   validatePresignedUrl: (url) => {
     try {
       const urlObj = new URL(url, 'http://localhost');
       const expires = parseInt(urlObj.searchParams.get('expires'));
-      return Date.now() <= expires;
+      if (!Number.isFinite(expires) || Date.now() > expires) return false;
+      const expected = crypto.createHmac('sha256', SECRET).update(urlObj.pathname + '|' + expires).digest('hex');
+      const got = String(urlObj.searchParams.get('token') || '');
+      return got.length === expected.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));
     } catch (_e) { return false; }
   }
 };

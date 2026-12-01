@@ -7,7 +7,7 @@
    публичным превью (previewUrl), ценой, лицензией и версией.
    ============================================================ */
 
-export type DigitalProductType = "site" | "prompt" | "skill" | "agent" | "subscription";
+export type DigitalProductType = "site" | "prompt" | "skill" | "agent" | "subscription" | "3d_model";
 export type LicenseType = "personal" | "commercial" | "resell";
 export type DigitalProductStatus = "published" | "archived";
 
@@ -166,7 +166,7 @@ export const DIGITAL_TYPE_META: Record<DigitalProductType, { label: string; acce
   site:         { label: "Сайт/шаблон",accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", icon: "🌐" },
   skill:        { label: "Скилл",      accentClass: "bg-orange-500/15 text-orange-600 dark:text-orange-400", icon: "⚙️" },
   subscription: { label: "Подписка",   accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",    icon: "🎫" },
-};
+  "3d_model":   { label: "3D-модель",  accentClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400",      icon: "🧊" },};
 
 export const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: "Личное использование",
@@ -181,4 +181,4 @@ export const ALLOWED_FILE_FORMATS: Record<DigitalProductType, string[]> = {
   skill: ["json", "yaml", "py"],
   agent: ["json", "yaml", "zip", "py"],
   subscription: ["zip", "json"],
-};
+  "3d_model": ["stl", "3mf", "obj"],};

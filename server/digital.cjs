@@ -120,7 +120,7 @@ function mount(app, { guard, softGuard, db }) {
     try {
       if (isBlocked(req)) return res.status(423).json({ error: "ip_blocked" });
       const b = req.body || {};
-      const types = ["site", "prompt", "skill", "agent", "subscription"];
+      const types = ["site", "prompt", "skill", "agent", "subscription", "3d_model"];
       if (!types.includes(b.type)) return res.status(400).json({ error: "bad_type" });
       if (!b.title || b.title.length < 5 || b.title.length > 100) return res.status(400).json({ error: "bad_title" });
       if (!b.description || b.description.length < 20 || b.description.length > 2000) return res.status(400).json({ error: "bad_description" });
@@ -187,7 +187,7 @@ function mount(app, { guard, softGuard, db }) {
       const { base64, filename, productId } = req.body || {};
       if (!base64 || !filename) return res.status(400).json({ error: "no_file" });
       const buf = Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
-      if (buf.length > 15 * 1024 * 1024) return res.status(413).json({ error: "too_large" });
+      if (buf.length > 30 * 1024 * 1024) return res.status(413).json({ error: "too_large" });
       const fileUrl = storage.uploadDigitalFile(buf, String(filename));
       if (productId) { // если продукт уже создан — привязка строго владельцем
         let denied = false, found = false;
