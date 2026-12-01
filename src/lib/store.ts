@@ -114,6 +114,7 @@ interface AppState {
 }
 
 import { api } from "./api";
+import { silentRefresh } from "./api";
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -229,7 +230,13 @@ export const useAppStore = create<AppState>()(
       },
       restoreSession: async () => {
         try {
-          const r = await api.me();
+          let r = await api.me();
+          /* Access-кука истекла: тихий refresh (живёт 7 дней) и один повтор /me.
+             Не удался — честный «гость», сервер остаётся источником правды. */
+          if (!r.ok) {
+            const refreshed = await silentRefresh();
+            if (refreshed) r = await api.me();
+          }
           if (r.ok && r.profile) {
             const pr = r.profile;
             applyServerTariff(r.tariff);

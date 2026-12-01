@@ -18,8 +18,34 @@ export interface ApiTariff {
   updatedAt?: string;
 }
 
+/* ---------- §1.3: тихое обновление сессии ----------
+   Access-кука живёт 15 минут, refresh-кука qf_refresh — 7 дней.
+   Любой 401 сначала тихо обновляет сессию и повторяет запрос один раз.
+   Однопоточный промис: параллельные 401 ждут один и тот же refresh. */
+let refreshInFlight: Promise<boolean> | null = null;
+export async function silentRefresh(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const r = await fetch("/api/auth/refresh", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      return r.ok;
+    } catch { return false; }
+  })();
+  try { return await refreshInFlight; } finally { refreshInFlight = null; }
+}
+
+async function authedFetch(path: string, opts: RequestInit = {}): Promise<Response> {
+  const doFetch = () => fetch("/api" + path, { credentials: "include", headers: { "Content-Type": "application/json" }, ...opts });
+  let res = await doFetch();
+  if (res.status === 401) {
+    const ok = await silentRefresh();
+    if (ok) res = await doFetch();
+  }
+  return res;
+}
+
 async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
-  const res = await fetch("/api" + path, {
+  const res = await authedFetch(path, {
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     ...opts,

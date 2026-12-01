@@ -4,6 +4,7 @@ import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { usePrefsStore, applyTheme } from "./lib/prefs";
 import { useAppStore } from "./lib/store";
+import { silentRefresh } from "./lib/api";
 import { Header, Footer, Toasts } from "./components/layout";
 import { ToastProvider } from "./components/a11y";
 import HomePage from "./pages/home";
@@ -66,7 +67,12 @@ function ThemeSync() {
 }
 
 function SessionRestore() {
-  useEffect(() => { useAppStore.getState().restoreSession(); }, []);
+  useEffect(() => {
+  useAppStore.getState().restoreSession();
+  /* §1.3 keepalive: тихий refresh каждые 10 минут — меньше TTL access (15 мин). */
+  const t = setInterval(() => { silentRefresh(); }, 10 * 60 * 1000);
+  return () => clearInterval(t);
+}, []);
   return null;
 }
 
