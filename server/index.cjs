@@ -214,12 +214,16 @@ async function revokeToken(tok) {
 }
 /** Проверка подлинности сессии: сначала access (cookie или Bearer), затем —
  *  попытка тихой ротации по refresh-куке. Возвращает userId или null. */
+const refreshInFlight = new Map();
 async function resolveSession(req, res) {
   const t = req.cookies[COOKIE] || (String(req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : null);
   if (t) { try { const p = jwt.verify(t, JWT_SECRET); if (p.scope === "user") return p.sub; } catch { /* просрочен/невалиден → пробуем refresh */ } }
   const rt = req.cookies[REF_COOKIE];
   if (!rt) return null;
-  try {
+  /* Гонка ротации: параллельные запросы с одним refresh-токеном ждут результат
+     первой ротации, а не отзывают сессию как «повторное использование». */
+  if (refreshInFlight.has(rt)) { try { return await refreshInFlight.get(rt); } catch { return null; } }
+  const job = (async () => {
     const p = jwt.verify(rt, JWT_SECRET);
     if (p.scope !== "user" || p.typ !== "refresh") return null;
     if (await revokedRefresh.has(p.jti)) { await revokeToken(rt); res.clearCookie(REF_COOKIE, cookieOpts(0, "/")); return null; }
@@ -230,7 +234,9 @@ async function resolveSession(req, res) {
     req.userId = p.sub;
     req.accessToken = pair.access;
     return p.sub;
-  } catch { return null; }
+  })();
+  refreshInFlight.set(rt, job);
+  try { return await job; } catch { return null; } finally { setTimeout(() => refreshInFlight.delete(rt), 10000); }
 }
 
 /* Общий контекст для тарифного модуля (ЭТАП 1): tariffView доступен
