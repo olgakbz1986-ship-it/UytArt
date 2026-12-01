@@ -40,7 +40,6 @@ import { Markdown } from "../components/markdown";
 
 import { SellerAvatar } from "../components/SellerAvatar";
 import { SellerPremiumBlocksLite } from "../components/PremiumBlocks";
-import { LimitCounters, SELLER_WATCHED } from "../components/LimitWarning";
 /* Панели покупателя — переиспользуются в кабинете продавца: продавец тоже покупатель */
 import { BuyerSubscriptionsPanel } from "../components/BuyerSubscriptionsPanel";
 import { BuyerOrdersPanel } from "../components/BuyerOrdersPanel";
@@ -1656,7 +1655,6 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
         <div className="grid lg:grid-cols-[380px_1fr] gap-6 items-start fade-up">
           {/* §2.8: счётчики потребления продавца + предупреждение при 80% лимита */}
           <div className="lg:col-span-full">
-            <LimitCounters actions={SELLER_WATCHED} refreshKey={tab} />
           </div>
           <div className="relative rounded-2xl bg-gradient-to-br from-surface via-surface to-surface/60 p-8 flex flex-col items-center justify-center text-center overflow-hidden border border-line-soft/30">
             {/* Декоративный glow */}
