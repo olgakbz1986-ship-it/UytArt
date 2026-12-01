@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api, type ApiTariff } from "./api";
+import type { SellerLegalType } from "./seller";
 
 /* ============================================================
    ТАРИФНЫЙ КЛИЕНТСКИЙ СТОР (ЭТАП 1, §1.3)
@@ -168,5 +169,15 @@ export const useTariffStore = create<TariffState>()(
 /* Вызывается из store.authLogin/restoreSession: тариф приходит с сервера
    ВМЕСТЕ С ПРОФИЛЕМ (§1.3). */
 export function applyServerTariff(t: ApiTariff | null | undefined) {
-  useTariffStore.getState().setTariff(toServerTariff(t));
+  const st = toServerTariff(t);
+  useTariffStore.getState().setTariff(st);
+  /* Синхронизация кэша продавца: фактический план с сервера попадает
+     и в useSellerAccount — кабинет показывает тариф из базы, а не кэш. */
+  if (st && st.sellerPlanId && st.accountId) {
+    const legalTypes = ["self_employed", "ip", "ooo"] as const;
+    const lt = (legalTypes.includes(st.legalType as typeof legalTypes[number]) ? st.legalType : "self_employed") as SellerLegalType;
+    import("./seller").then(({ useSellerAccount }) => {
+      useSellerAccount.getState().setPlan(st.accountId, lt, st.sellerPlanId);
+    }).catch(() => { /* офлайн-демо: фолбэк уже в localStorage */ });
+  }
 }
