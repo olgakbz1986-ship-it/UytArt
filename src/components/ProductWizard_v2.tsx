@@ -199,6 +199,8 @@ export function ProductWizard_v2({ open, onClose, editId, initialData }: Props) 
     setDraft({ ...draft, media: draft.media.filter((_, i) => i !== idx) });
   };
 
+  const isDigitalCategory = CATEGORIES.some((c) => c.group === "digital" && c.name === draft.category);
+
   const autoFillCharacteristics = () => {
     const src = (draft.name + " " + draft.category).toLowerCase();
     const mat = /глин|керамик|фарфор/.test(src) ? "Керамика" : /дерев|дуб|ясень|сосн/.test(src) ? "Дерево" : /латун|стал|метал/.test(src) ? "Металл" : /кож/.test(src) ? "Кожа" : /льн|хлоп|шерст|ткан/.test(src) ? "Текстиль" : /стекл/.test(src) ? "Стекло" : "";
@@ -302,6 +304,18 @@ export function ProductWizard_v2({ open, onClose, editId, initialData }: Props) 
                     <option key={c.slug} value={c.name}>{c.emoji} {c.name}</option>
                   ))}
                 </select>
+    {isDigitalCategory && (
+      <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm font-medium flex items-start gap-2">
+        <span className="shrink-0 flex-none">⚠️</span>
+        <div>
+          <strong>Это цифровой товар.</strong> Файлы (STL, OBJ, 3MF, код, промты и др.) нельзя загрузить в этом редакторе.
+          <br />
+          <span className="text-amber-700">
+            Перейдите во вкладку «Цифровые товары» в меню слева и нажмите «Создать цифровой товар», чтобы использовать специальный мастер с загрузкой файлов.
+          </span>
+        </div>
+      </div>
+    )}
               </Field>
               <Field label="Цена, ₽ *">
                 <input className="field" inputMode="numeric" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/\D/g, "") })} placeholder="4900" />

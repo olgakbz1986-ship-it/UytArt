@@ -31,7 +31,7 @@ const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> 
   { t: "skill", title: "Скилл для ИИ-агента", desc: "Модуль расширения агента: JSON, YAML или Python." },
   { t: "agent", title: "Готовый ИИ-агент", desc: "Автономный агент с конфигурацией и лимитами токенов." },
   { t: "subscription", title: "Подписка на каталог", desc: "Право доступа к подборке продуктов на период." },
-];
+  { t: "3d_model", title: "3D-модель", desc: "STL, 3MF и OBJ для 3D-печати и ЧПУ. Покупатель скачивает файл после оплаты." },];
 
 const emptyDraft = () => ({
   type: "" as DigitalProductType | "",
