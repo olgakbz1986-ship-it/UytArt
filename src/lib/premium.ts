@@ -7,6 +7,7 @@ import { useSellerAccount, SELLER_PLANS, sellerPlanById, type SellerLegalType } 
 import { PRODUCTS, vendorById, type Product } from "../data/seed";
 import { useNotifyStore } from "./notify";
 import { api } from "./api";
+import { useTariffStore } from "./tariff";
 
 /* ============================================================
    ЭТАП 5 (§5.1–§5.6): ФУНКЦИИ ПРЕМИАЛЬНЫХ УРОВНЕЙ — КЛИЕНТСКОЕ ЯДРО
@@ -34,6 +35,9 @@ export interface SellerFeatures {
   whiteLabel: boolean;     /* §5.6 белый ярлык: домен, сертификат, без брендинга */
   topPositions: boolean;   /* §5.6 топ-позиции категорий с меткой «Реклама» */
   promoMailout: boolean;   /* §5.6 промо в рассылках, 2 выхода/мес по медиа-киту */
+  priorityModeration: boolean; /* tier4: приоритетная модерация карточек */
+  cohortAnalytics: boolean;    /* tier4: когортная аналитика покупателей */
+  legendBadge: boolean;        /* tier4: бейдж «Легенда платформы» */
 }
 export interface BuyerFeatures {
   premiumSales: boolean;   /* §5.1 закрытые распродажи с еженедельными дропами */
@@ -45,18 +49,20 @@ export interface BuyerFeatures {
   discountPct: number;
 }
 
-const ALL_OFF: SellerFeatures = { weeklyReport: false, curatorPicks: false, masterSite: false, abTest: false, b2bClosed: false, managerLine: false, roundTheClock: false, importFile: false, brandStore: false, segmentation: false, customReports: false, whiteLabel: false, topPositions: false, promoMailout: false };
+const ALL_OFF: SellerFeatures = { weeklyReport: false, curatorPicks: false, masterSite: false, abTest: false, b2bClosed: false, managerLine: false, roundTheClock: false, importFile: false, brandStore: false, segmentation: false, customReports: false, whiteLabel: false, topPositions: false, promoMailout: false , priorityModeration: false, cohortAnalytics: false, legendBadge: false };
 
 /* Базовая сетка по уровням линеек (идентична server SELLER_FEATURES_BASE) */
 const TIER1: Partial<SellerFeatures> = { importFile: true, brandStore: true };
 const TIER2: Partial<SellerFeatures> = { ...TIER1, weeklyReport: true, b2bClosed: true, segmentation: true };
 const TIER3: Partial<SellerFeatures> = { ...TIER2, curatorPicks: true, masterSite: true, abTest: true, managerLine: true };
+/* tier4 (Легенда и аналоги): все фичи открыты. Порт серверного PLAN_LEVEL=4. */
+const TIER4: Partial<SellerFeatures> = { weeklyReport: true, curatorPicks: true, masterSite: true, abTest: true, b2bClosed: true, managerLine: true, roundTheClock: true, importFile: true, brandStore: true, segmentation: true, customReports: true, whiteLabel: true, topPositions: true, promoMailout: true, priorityModeration: true, cohortAnalytics: true, legendBadge: true };
 
 /** Серверная функция sellerFeaturesOf — порт 1:1 (source of truth: tariffs.cjs). */
 export function sellerFeaturesOf(legalType: SellerLegalType | null, planId: string): SellerFeatures {
-  const LEVEL: Record<string, number> = { free: 0, master: 1, business: 1, corp: 1, profi: 2, "business-pro": 2, "corp-pro": 2, "master-pro": 2, top: 3, "master-premium": 3, "business-premium": 3, "corp-premium": 3 };
-  const lvl = Math.min(LEVEL[planId] ?? 0, 3);
-  const base = [ {}, TIER1, TIER2, TIER3 ][lvl];
+  const LEVEL: Record<string, number> = { free: 0, master: 1, business: 1, corp: 1, profi: 2, "business-pro": 2, "corp-pro": 2, "master-pro": 2, top: 3, "master-premium": 3, "business-premium": 3, "corp-premium": 3, legend: 4, "business-legend": 4, "corp-legend": 4, collector: 4 };
+  const lvl = Math.min(LEVEL[planId] ?? 0, 4);
+  const base = [ {}, TIER1, TIER2, TIER3, TIER4 ][lvl];
   const f: SellerFeatures = { ...ALL_OFF, ...base };
   if (lvl === 3 && legalType === "ooo") {
     /* §5.6 Корпоративный Премиум */
@@ -84,6 +90,13 @@ export function buyerFeaturesOf(plan: BuyerPlanId): BuyerFeatures {
 export function currentSellerFeatures(): SellerFeatures {
   const uid = useAppStore.getState().session?.userId || "guest";
   const best: SellerFeatures = { ...ALL_OFF };
+  /* Сервер — источник истины (§1.3): если серверный тариф загружен,
+     фичи считаем по нему. localStorage — только офлайн-фолбэк. */
+  const st = useTariffStore.getState().tariff;
+  if (st && st.sellerPlanId) {
+    const lt = (["self_employed", "ip", "ooo"].includes(st.legalType) ? st.legalType : "self_employed") as SellerLegalType;
+    return sellerFeaturesOf(lt, st.sellerPlanId);
+  }
   (["self_employed", "ip", "ooo"] as SellerLegalType[]).forEach((t) => {
     const planId = useSellerAccount.getState().getPlan(uid, t);
     const f = sellerFeaturesOf(t, planId);
