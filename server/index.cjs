@@ -1967,6 +1967,51 @@ app.post("/api/products", guard, async (req, res) => {
         sendChannel: ({ userId, email, push, title, text }) => {
           if (email && mail) {
             mail.sendMail({ from: MAIL_FROM, to: userId, subject: "[Quantiform] " + title, text }).catch(() => {});
+    // 🌉 МОСТ: синхронизация цифровых товаров в digital.products
+    if (p.kind === "digital" && result && result.product) {
+      try {
+        writeSeg((seg) => {
+          const idx = seg.products.findIndex((x) => x.id === p.id);
+          const digitalProduct = {
+            id: p.id,
+            ownerId: req.userId,
+            type: p.digitalMeta?.type || "file",
+            title: p.name,
+            description: p.description || "",
+            price: p.price || 0,
+            previewUrl: p.digitalMeta?.previewUrl || "",
+            fileUrl: p.digitalMeta?.fileUrl || "",
+            version: p.digitalMeta?.version || "1.0",
+            licenseType: p.digitalMeta?.licenseType || "personal",
+            testDriveLimit: p.digitalMeta?.testDriveLimit ?? 2,
+            downloadLimit: p.digitalMeta?.downloadLimit || 0,
+            instant: p.digitalMeta?.instant || false,
+            techStack: p.digitalMeta?.techStack || "",
+            demoUrl: p.digitalMeta?.demoUrl || "",
+            includesSourceCode: p.digitalMeta?.includesSourceCode || false,
+            systemPrompt: p.digitalMeta?.systemPrompt || "",
+            targetAI: p.digitalMeta?.targetAI || "",
+            agentConfig: p.digitalMeta?.agentConfig || "",
+            modelProvider: p.digitalMeta?.modelProvider || "",
+            requiresHosting: p.digitalMeta?.requiresHosting || false,
+            monthlyTokenLimit: p.digitalMeta?.monthlyTokenLimit || 1000000,
+            billingCycle: p.digitalMeta?.billingCycle || "monthly",
+            includedProducts: p.digitalMeta?.includedProducts || "",
+            status: p.isDraft ? "draft" : "published",
+            stats: { salesCount: 0, downloads: 0, revenue: 0, rating: 0 },
+            createdAt: p.createdAt || new Date().toISOString(),
+          };
+          if (idx !== -1) {
+            seg.products[idx] = { ...seg.products[idx], ...digitalProduct };
+          } else {
+            seg.products.push(digitalProduct);
+          }
+        });
+      } catch (e) {
+        console.error("[DIGITAL SYNC ERROR]", e);
+      }
+    }
+
           }
           if (push) log.info("push:notify", { userId, title });
         },
@@ -2250,6 +2295,7 @@ require("./ai-designer.cjs").mount(app, { guard, db });
 
 /* Цифровые продукты: /api/digital/* (загрузка, presigned-скачивание, покупки, подписки) */
 const digital = require("./digital.cjs");
+const { writeSeg } = digital;
 digital.setNotifySink(createNotification); // переиспользуем существующую систему уведомлений + email
 require("./subscriptions.cjs")(app, { JWT_SECRET }, repo);
 /* ЗАДАЧА 3: лента подписок, лента продавца, уведомления, фоновые обработчики email/push */
