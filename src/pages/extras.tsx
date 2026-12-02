@@ -2406,17 +2406,22 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
           <SettingsSection title="Приватность и данные" icon={<Shield size={15} />} minLevel={0} level={lvl} accent={lvlMeta.accent}>
             <p className="text-[13px] text-ink-soft leading-relaxed mb-4">Управление видимостью профиля, экспорт данных и удаление аккаунта.</p>
             
-            {/* Видимость профиля */}
-            <div className="flex items-center justify-between py-3 border-b border-line-soft">
-              <div>
-                <p className="text-[13px] font-semibold text-ink">Видимость профиля</p>
-                <p className="text-[11px] text-ink-mute mt-0.5">Показывать магазин в каталоге мастеров</p>
+            {/* Тип продавца: селектор для аккаунтов, зарегистрированных до развилки */}
+            <div className="py-3 border-b border-line-soft">
+              <p className="text-[13px] font-semibold text-ink mb-2">Тип продавца</p>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <button type="button" onClick={() => { s.setInfo({ isMaster: true }); setSProf({ ...sProf, isMaster: true }); }}
+                  className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer ${s.isMaster ? "border-dark bg-cream shadow-card" : "border-line hover:border-ink-mute"}`}>
+                  <p className="font-bold text-[14px] text-ink">🛠 Мастер-производитель</p>
+                  <p className="text-[11.5px] text-ink-mute mt-0.5">Изготавливаю и продаю свои изделия</p>
+                </button>
+                <button type="button" onClick={() => { s.setInfo({ isMaster: false }); setSProf({ ...sProf, isMaster: false }); }}
+                  className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer ${!s.isMaster ? "border-dark bg-cream shadow-card" : "border-line hover:border-ink-mute"}`}>
+                  <p className="font-bold text-[14px] text-ink">🏪 Магазин</p>
+                  <p className="text-[11.5px] text-ink-mute mt-0.5">Перепродаю товары других авторов</p>
+                </button>
               </div>
-              <Switch 
-                checked={s.isMaster || false} 
-                onChange={(v) => s.setInfo({ isMaster: v })} 
-                label="Публичный профиль" 
-              />
+              <p className="text-[11px] text-ink-mute mt-2">Тип определяет витрину публикации: «Мастера» или «Магазины». После смены типа нажмите «Сохранить изменения».</p>
             </div>
 
             {/* Экспорт данных */}
@@ -3644,12 +3649,12 @@ export function MasterProfileBlock() {
   const s = useSellerReg();
   return (
               <div className="md:col-span-2 mt-5 rounded-2xl border border-line p-5 bg-cream">
-                <p className="font-display font-bold text-[16px] text-ink mb-1">{s.legalType === "ooo" ? "Профиль производства" : s.legalType === "ip" ? "Профиль продавца" : "Мастер-профиль"}</p>
-                <p className="text-[12px] text-ink-mute mb-4">{s.legalType === "ooo" ? "Эти данные формируют карточку компании на странице «Мастера» и мини-сайт бренда." : "Эти данные формируют вашу карточку на странице «Мастера» и мини-сайт мастерской."}</p>
-                <label className="flex items-center gap-2.5 text-[13px] font-semibold text-ink cursor-pointer mb-3">
-                  <input type="checkbox" checked={!!s.isMaster} onChange={(e) => s.setInfo({ isMaster: e.target.checked })} />
-                  {s.legalType === "ooo" || s.legalType === "ip" ? "Есть собственное производство — показывать на странице «Мастера»" : "Я мастер-производитель — показывать мастерскую на странице «Мастера»"}
-                </label>
+                <p className="font-display font-bold text-[16px] text-ink mb-1">{s.isMaster ? (s.legalType === "ooo" ? "Профиль производства" : s.legalType === "ip" ? "Профиль продавца" : "Мастер-профиль") : "Профиль магазина"}</p>
+                <p className="text-[12px] text-ink-mute mb-4">{s.isMaster ? (s.legalType === "ooo" ? "Эти данные формируют карточку компании на странице «Мастера» и мини-сайт бренда." : "Эти данные формируют вашу карточку на странице «Мастера» и мини-сайт мастерской.") : "Эти данные формируют карточку магазина и витрину «Магазины»."}</p>
+                <div className="flex items-center gap-2 mb-3 flex-wrap">
+                  <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold text-ink bg-cream border border-line">{s.isMaster ? "🛠 Тип: мастер-производитель" : "🏪 Тип: магазин"}</span>
+                  <span className="text-[11px] text-ink-mute">Тип задаётся на шаге 1 регистрации, изменить можно в настройках кабинета</span>
+                </div>
                 <label className="flex items-center gap-2.5 text-[13px] font-semibold text-ink cursor-pointer mb-4">
                   <input type="checkbox" checked={!!s.acceptsCustomOrders} onChange={(e) => s.setInfo({ acceptsCustomOrders: e.target.checked })} />
                   {s.legalType === "ooo" ? "Принимаем оптовые и корпоративные заказы" : s.legalType === "ip" ? "Принимаем индивидуальные заказы" : "Принимаю индивидуальные заказы"}
