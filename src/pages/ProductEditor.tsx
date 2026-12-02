@@ -41,6 +41,23 @@ type Draft = {
   deliveryRussia: boolean;
   instant: boolean;
   downloadLimit?: number;
+  licenseType?: string;
+  version?: string;
+  testDriveLimit?: number;
+  techStack?: string;
+  demoUrl?: string;
+  includesSourceCode?: boolean;
+  systemPrompt?: string;
+  targetAI?: string;
+  agentConfig?: string;
+  modelProvider?: string;
+  requiresHosting?: boolean;
+  monthlyTokenLimit?: number;
+  billingCycle?: string;
+  includedProducts?: string;
+  fileUrl?: string;
+  previewUrl?: string;
+  type?: string;
   deliveryZoneText: string;
   serviceMode: "online" | "visit" | "both";
   manufacturer: string;
@@ -74,6 +91,23 @@ const empty: Draft = {
   deliveryRussia: true,
   instant: false,
   downloadLimit: 0,
+  licenseType: "personal",
+  version: "1.0",
+  testDriveLimit: 2,
+  techStack: "",
+  demoUrl: "",
+  includesSourceCode: false,
+  systemPrompt: "",
+  targetAI: "gpt4",
+  agentConfig: "{}",
+  modelProvider: "openai",
+  requiresHosting: false,
+  monthlyTokenLimit: 1000000,
+  billingCycle: "monthly",
+  includedProducts: "",
+  fileUrl: "",
+  previewUrl: "",
+  type: "",
   deliveryZoneText: "",
   serviceMode: "both",
 };
@@ -573,22 +607,66 @@ export function ProductEditorPage() {
     /* Цифровой товар: публикация через useDigitalStore — тот же путь, что в мастере */
     if (draft.kind === "digital") {
       const errs: string[] = [];
-      if (!dig.type) errs.push("Выберите формат цифрового продукта.");
-      if ((dig.title || "").trim().length < 5) errs.push("Заголовок: минимум 5 символов.");
-      if ((dig.description || "").trim().length < 20) errs.push("Описание: минимум 20 символов.");
-      if (dig.price === "" || !(Number(dig.price) >= 0 && Number(dig.price) <= 1000000)) errs.push("Цена: число от 0 до 1 000 000.");
-      if (dig.type === "prompt" && !(dig.systemPrompt || "").trim()) errs.push("Заполните системный промт.");
-      if (dig.type === "agent" && !(dig.agentConfig || "").trim()) errs.push("Заполните конфигурацию агента.");
-      if (!dig.fileUrl) errs.push("Загрузите файл продукта.");
-      if (!dig.previewUrl) errs.push("Загрузите изображение превью (png/jpg).");
+      if (!draft.category) errs.push("Выберите категорию.");
+      if (!draft.name.trim() || draft.name.trim().length < 5) errs.push("Название: минимум 5 символов.");
+      if (!draft.description || draft.description.trim().length < 20) errs.push("Описание: минимум 20 символов.");
+      if (draft.price === "" || !(Number(draft.price) >= 0 && Number(draft.price) <= 1000000)) errs.push("Цена: 0–1 000 000.");
+      if (!draft.fileUrl) errs.push("Загрузите файл продукта.");
+      if (!draft.previewUrl) errs.push("Загрузите превью (png/jpg).");
       if (errs.length) { alert(errs.join("\n")); return; }
-      const base = buildDigitalPayload(dig);
-      const store = useDigitalStore.getState();
-      const created = store.createProduct(base as any);
-      if (!created) { alert("Создание доступно только верифицированному продавцу."); return; }
-      setDigState({ ...DIGITAL_EMPTY() });
-      setPublished(true);
-      alert("Цифровой товар опубликован! Он появился в разделе «Цифровые товары» кабинета.");
+      const reg = useSellerReg.getState();
+      const finalId = id || draftId || "dp-" + Date.now().toString(36);
+      const data = {
+        id: finalId,
+        name: draft.name.trim(),
+        category: draft.category,
+        subcategory: draft.subcategory,
+        price: +draft.price,
+        description: draft.description.trim(),
+        kind: "digital" as const,
+        digitalMeta: {
+          type: draft.type || "",
+          fileUrl: draft.fileUrl,
+          previewUrl: draft.previewUrl,
+          licenseType: draft.licenseType || "personal",
+          version: draft.version || "1.0",
+          testDriveLimit: draft.testDriveLimit ?? 2,
+          downloadLimit: draft.downloadLimit || 0,
+          instant: draft.instant,
+          techStack: draft.techStack,
+          demoUrl: draft.demoUrl,
+          includesSourceCode: draft.includesSourceCode,
+          systemPrompt: draft.systemPrompt,
+          targetAI: draft.targetAI,
+          agentConfig: draft.agentConfig,
+          modelProvider: draft.modelProvider,
+          requiresHosting: draft.requiresHosting,
+          monthlyTokenLimit: draft.monthlyTokenLimit,
+          billingCycle: draft.billingCycle,
+          includedProducts: draft.includedProducts,
+        },
+        sellerCity: reg.city || "",
+        ownerId: useAppStore.getState().session?.userId,
+        isDraft: false,
+        createdAt: new Date().toISOString(),
+      };
+      fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d && d.ok) {
+            acc.addProduct(data);
+            setPublished(true);
+            alert("Цифровой товар опубликован!");
+          } else {
+            alert("Ошибка публикации: " + (d && d.error || "неизвестно"));
+          }
+        })
+        .catch((e) => alert("Ошибка сети: " + e.message));
       return;
     }
     if (!draft.name.trim() || !draft.price || draft.media.length === 0) {
@@ -809,7 +887,15 @@ export function ProductEditorPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* БЛОК 1: МЕДИА */}
-        {draft.kind !== "digital" && (
+{draft.kind === "digital" ? (
+<section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
+  <div className="flex items-center gap-2 mb-4">
+    <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">1</span>
+    <h2 className="font-display font-bold text-[18px] text-ink">📦 Файл и превью</h2>
+  </div>
+  <DigitalProductFields d={draft} set={(k: string, v: any) => setDraft({ ...draft, [k]: v })} editing={false} showFiles showTypeFields={false} />
+</section>
+) : (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div className="flex items-center gap-2">
@@ -843,7 +929,7 @@ export function ProductEditorPage() {
           </div>
           <p className="text-[11px] text-ink-mute bg-cream p-3 rounded-lg">💡 Совет: используйте качественные фото с разных ракурсов при хорошем освещении — так товар выглядит дороже и получает больше заказов.</p>
         </section>
-        )}
+)}
 
         {/* БЛОК 2: ОСНОВНАЯ ИНФОРМАЦИЯ */}
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
