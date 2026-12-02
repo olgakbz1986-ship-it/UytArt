@@ -1019,7 +1019,6 @@ export function ProductEditorPage() {
 
         {/* БЛОК 5: ПРЕДПРОСМОТР */}
         {/* БЛОК 5: ОПИСАНИЕ (AI-КОМПОЗИТОР) */}
-        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div className="flex items-center gap-2">
@@ -1087,7 +1086,6 @@ export function ProductEditorPage() {
             </Field>
           </div>
         </section>
-        )}
 
         {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
