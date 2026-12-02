@@ -21,6 +21,8 @@ export interface ProductViewCoreProps {
   sellerName?: string;
   processingDays?: string;
   interactive?: boolean;
+  kind?: "physical" | "digital";
+  digitalMeta?: any;
   /* ID товара на сервере — при наличии карточка запрашивает персональное
      предложение доставки для города текущего покупателя. */
   productId?: string;
@@ -68,7 +70,12 @@ export function ProductViewCore(p: ProductViewCoreProps) {
     return () => { cancelled = true; clearTimeout(logisticsTimer); };
   }, [p.productId, p.buyerCity]);
   const [mainIdx, setMainIdx] = useState(0);
-  const media = p.media && p.media.length ? p.media : [];
+  
+  // Для цифровых товаров используем previewUrl как главное медиа, если media пусто
+  const displayMedia = p.kind === "digital" && p.digitalMeta?.previewUrl && (!p.media || p.media.length === 0)
+    ? [{ type: "image" as const, url: p.digitalMeta.previewUrl, name: "preview" }]
+    : (p.media || []);
+  const media = p.media && displayMedia.length ? p.media : [];
   const main = media[mainIdx] || media[0];
 
   return (
@@ -114,7 +121,13 @@ export function ProductViewCore(p: ProductViewCoreProps) {
           </div>
 
           <div className="flex gap-2 mb-3">
+                        {p.kind === "digital" && p.digitalMeta?.testDriveLimit > 0 && (
+              <button type="button" className="flex-1 h-11 rounded-[10px] border-2 border-accent text-accent font-bold flex items-center justify-center gap-2 hover:bg-accent/5 cursor-pointer">
+                🎮 Тест-драйв
+              </button>
+            )}
             <button type="button" disabled={!p.interactive} className="flex-1 h-11 rounded-[10px] bg-accent text-ink font-bold flex items-center justify-center gap-2 disabled:opacity-90 cursor-pointer">
+              {p.kind === "digital" ? <><ShoppingBag size={17} /> Купить и скачать</> : <><ShoppingBag size={17} /> В корзину</>}
               <ShoppingBag size={17} /> В корзину
             </button>
             <button type="button" disabled={!p.interactive} className="w-11 h-11 rounded-[10px] border border-line flex items-center justify-center text-ink-mute">
