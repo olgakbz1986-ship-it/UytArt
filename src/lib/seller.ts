@@ -328,6 +328,8 @@ ogrn: string;
 }
 
 interface SellerRegState {
+  shopGeoMode?: string;
+  shopGeoCities?: string[];
   /* Активный черновик/профиль регистрации (заполняется в текущей сессии) */
   status: SellerRegStatus;
   legalType: SellerLegalType | null;
