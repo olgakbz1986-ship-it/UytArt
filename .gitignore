@@ -11,3 +11,9 @@ public/img/*.old.jpg
 server/dev-db.json
 patch-*.cjs
 fix-*.cjs
+
+# Временные бэкапы от патчей
+*.bak
+*.bak-*
+*.backup
+~*
