@@ -1403,7 +1403,15 @@ export function ProductEditorPage() {
               productId={id ? (id.startsWith("sp-") ? id.slice(3) : id) : undefined}
               buyerCity={useAppStore.getState().viewerCity || sellerReg.city || undefined}
               hasInstall={!!(draft as any).serviceMode && (draft as any).serviceMode !== "delivery"}
-            />
+              kind={draft.kind as "physical" | "digital" | undefined}
+  digitalMeta={draft.kind === "digital" ? {
+    type: draft.type,
+    previewUrl: draft.previewUrl,
+    testDriveLimit: draft.testDriveLimit,
+    licenseType: draft.licenseType,
+    version: draft.version,
+  } : undefined}
+/>
           )}
         </section>
 
