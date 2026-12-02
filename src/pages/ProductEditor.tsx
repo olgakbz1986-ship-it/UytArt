@@ -856,7 +856,9 @@ export function ProductEditorPage() {
 
   return (
     <div className="min-h-screen bg-[#f5f1eb]">
+{draft.kind !== "digital" && (
       <QualityScore draft={draft} importantLabels={importantLabelsForScore} />
+)}
 
       {/* Хедер страницы */}
       <div className="bg-white border-b border-line-soft">
@@ -1173,7 +1175,6 @@ export function ProductEditorPage() {
           </div>
         </section>
 
-        {draft.kind !== "digital" && (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
@@ -1405,7 +1406,6 @@ export function ProductEditorPage() {
             />
           )}
         </section>
-        )}
 
         {/* Кнопки публикации */}
         <div className="flex gap-3 pb-8">
