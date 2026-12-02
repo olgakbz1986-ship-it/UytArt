@@ -1717,6 +1717,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 <div className="flex-1 min-w-[200px]">
                   <p className="font-bold text-[14.5px] text-ink flex items-center gap-2">
                     {p.name}
+                    {p.kind === "digital" && <Badge tone="success">✨ Цифровой</Badge>}
                     {p.isDraft && <Badge tone="warning">Черновик</Badge>}
                     {p.aiGenerated && p.ai_status === "ready" && p.isDraft && (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">

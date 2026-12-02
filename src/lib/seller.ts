@@ -691,6 +691,7 @@ export type ServiceMode = "online" | "visit" | "both";
 export type SlotTime = string;
 
 export interface SellerProductItem {
+  kind?: "physical" | "digital";
 id: string;
   name: string;
   category: string;
