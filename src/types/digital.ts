@@ -168,6 +168,146 @@ export const DIGITAL_TYPE_META: Record<DigitalProductType, { label: string; acce
   subscription: { label: "Подписка",   accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",    icon: "🎫" },
   "3d_model":   { label: "3D-модель",  accentClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400",      icon: "🧊" },};
 
+
+/* ============================================================
+   МАППИНГ КАТЕГОРИЙ DIGITAL К ФОРМАТАМ ТОВАРА (этап 2)
+   Каждая категория группы digital имеет свой набор полей,
+   допустимых файлов, режим лицензии и тест-драйва.
+   ============================================================ */
+export interface DigitalFormatDescriptor {
+  type: DigitalProductType;           // базовый тип (site/prompt/agent/...)
+  label: string;                       // отображаемое название
+  requiredFields: string[];            // обязательные поля
+  allowedExtensions: string[];         // допустимые расширения файлов
+  hasTestDrive: boolean;               // есть ли тест-драйв
+  defaultLicense: LicenseType;         // лицензия по умолчанию
+  hasVersion: boolean;                 // версионируется ли
+  previewMode: "image" | "video" | "demo"; // режим превью
+}
+
+export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = {
+  sites_templates: {
+    type: "site",
+    label: "Сайт / шаблон",
+    requiredFields: ["techStack", "demoUrl"],
+    allowedExtensions: ["zip", "glb", "mp4", "html", "css", "js"],
+    hasTestDrive: false,
+    defaultLicense: "commercial",
+    hasVersion: true,
+    previewMode: "demo",
+  },
+  ai_agents: {
+    type: "agent",
+    label: "ИИ-агент / скилл",
+    requiredFields: ["agentConfig", "modelProvider"],
+    allowedExtensions: ["json", "yaml", "zip", "py"],
+    hasTestDrive: true,
+    defaultLicense: "commercial",
+    hasVersion: true,
+    previewMode: "demo",
+  },
+  prompts: {
+    type: "prompt",
+    label: "Промт / набор промтов",
+    requiredFields: ["systemPrompt", "targetAI"],
+    allowedExtensions: ["txt", "json", "yaml", "md"],
+    hasTestDrive: true,
+    defaultLicense: "personal",
+    hasVersion: true,
+    previewMode: "image",
+  },
+  software: {
+    type: "site", // используем site как универсальный для кода
+    label: "Программа / код",
+    requiredFields: ["techStack"],
+    allowedExtensions: ["zip", "exe", "msi", "dmg", "appimage", "py", "js", "ts"],
+    hasTestDrive: false,
+    defaultLicense: "commercial",
+    hasVersion: true,
+    previewMode: "image",
+  },
+  games_apps: {
+    type: "site",
+    label: "Игра / приложение",
+    requiredFields: ["techStack"],
+    allowedExtensions: ["zip", "apk", "exe", "dmg", "itch"],
+    hasTestDrive: true,
+    defaultLicense: "personal",
+    hasVersion: true,
+    previewMode: "video",
+  },
+  models_3d: {
+    type: "3d_model",
+    label: "3D-модель / файл печати",
+    requiredFields: [],
+    allowedExtensions: ["stl", "3mf", "obj", "blend", "fbx"],
+    hasTestDrive: false,
+    defaultLicense: "personal",
+    hasVersion: true,
+    previewMode: "image",
+  },
+  graphics: {
+    type: "site",
+    label: "Графика / дизайн",
+    requiredFields: [],
+    allowedExtensions: ["svg", "ai", "psd", "png", "jpg", "pdf"],
+    hasTestDrive: false,
+    defaultLicense: "commercial",
+    hasVersion: true,
+    previewMode: "image",
+  },
+  music_sound: {
+    type: "site",
+    label: "Музыка / звук",
+    requiredFields: [],
+    allowedExtensions: ["mp3", "wav", "flac", "ogg", "aac"],
+    hasTestDrive: false,
+    defaultLicense: "personal",
+    hasVersion: true,
+    previewMode: "video",
+  },
+  digital_books: {
+    type: "site",
+    label: "Книга / аудиокнига",
+    requiredFields: [],
+    allowedExtensions: ["epub", "pdf", "mobi", "azw3", "mp3"],
+    hasTestDrive: false,
+    defaultLicense: "personal",
+    hasVersion: true,
+    previewMode: "image",
+  },
+  courses: {
+    type: "subscription",
+    label: "Курс / знания",
+    requiredFields: [],
+    allowedExtensions: ["zip", "mp4", "pdf", "html"],
+    hasTestDrive: false,
+    defaultLicense: "personal",
+    hasVersion: true,
+    previewMode: "video",
+  },
+  ecosystems: {
+    type: "agent",
+    label: "Экосистема / автоматизация",
+    requiredFields: ["agentConfig"],
+    allowedExtensions: ["json", "yaml", "zip"],
+    hasTestDrive: false,
+    defaultLicense: "commercial",
+    hasVersion: true,
+    previewMode: "demo",
+  },
+  subscriptions: {
+    type: "subscription",
+    label: "Подписка / доступ",
+    requiredFields: ["billingCycle", "includedProducts"],
+    allowedExtensions: ["json"],
+    hasTestDrive: false,
+    defaultLicense: "personal",
+    hasVersion: false,
+    previewMode: "image",
+  },
+};
+
 export const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: "Личное использование",
   commercial: "Коммерческое использование",
