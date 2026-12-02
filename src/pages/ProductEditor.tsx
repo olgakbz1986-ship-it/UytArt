@@ -859,25 +859,23 @@ export function ProductEditorPage() {
               </div>
               {!!id && <p className="text-[11px] text-ink-mute mt-1">Тип существующего товара не меняется.</p>}
             </Field>
-            {draft.kind === "digital" && (
-              <div className="rounded-2xl border border-line-soft bg-cream/60 p-4 space-y-5">
-                <p className="text-[12.5px] text-ink-soft"><b>Цифровой товар.</b> Файл хранится в защищённой зоне сервера и выдаётся покупателю только после оплаты через временную ссылку.</p>
-                <div>
-                  <p className="text-[12px] font-bold text-ink-mute uppercase mb-2">Формат продукта</p>
-                  <DigitalTypeCards value={dig.type} onChange={(t: string) => digSet("type", t)} />
-                </div>
-                <DigitalProductBasics d={dig} set={digSet} />
-                <DigitalProductFields d={dig} set={digSet} editing={false} showFiles showTypeFields />
-              </div>
-            )}
-            {draft.kind === "physical" && (<>
             <Field label="Название товара *" hint="Минимум 3 символа. Используйте ключевые слова">
               <input className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Например: Ваза керамическая «Утро» в стиле бохо, 25 см" maxLength={120} />
             </Field>
 
             <div className="grid sm:grid-cols-2 gap-3">
               <Field label="Категория *">
-                <CategoryPicker value={draft.category} sub={draft.subcategory} onChange={(cat, sb) => setDraft({ ...draft, category: cat, subcategory: sb })} />
+                <CategoryPicker 
+                value={draft.category} 
+                sub={draft.subcategory} 
+                onChange={(cat, sb) => {
+                  // Авто-определение kind по категории
+                  const catObj = CATEGORIES.find(c => c.slug === cat);
+                  const isDigital = catObj && catObj.group === 'digital';
+                  const newKind = isDigital ? 'digital' : 'physical';
+                  setDraft({ ...draft, category: cat, subcategory: sb, kind: newKind });
+                }} 
+              />
               </Field>
               <Field label="Цена, ₽ *">
                 <input className="field" inputMode="numeric" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/\D/g, "") })} placeholder="4900" />
@@ -896,7 +894,6 @@ export function ProductEditorPage() {
               </Field>
             </div>
 
-            </>)}
           </div>
 
 </section>
