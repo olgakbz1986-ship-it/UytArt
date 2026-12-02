@@ -6,6 +6,7 @@ import { ArrowLeft, Upload, Check, Save, Send, Download, Star, RefreshCw } from 
 import { useSellerAccount, useSellerReg } from "../lib/seller";
 import { useAppStore } from "../lib/store";
 import { SpecGroupsEditor } from "../components/SpecGroupsEditor";
+import { DigitalFieldsEditor } from "../components/DigitalFieldsEditor";
 import { CategoryPicker } from "../components/CategoryPicker";
 import { getGroupsForCategory, type SpecGroupDef, type SpecFieldDef } from "../lib/specSystem";
 import { QualityScore, calculateQualityScore } from "../components/QualityScore";
@@ -17,7 +18,7 @@ import { Field } from "../components/ui";
 type Media = { type: "image" | "video"; url: string; name: string };
 
 type Draft = {
-  kind?: "physical" | "digital";
+  kind?: string;
   media: Media[];
   name: string;
   category: string;
@@ -913,6 +914,14 @@ export function ProductEditorPage() {
 
 
 <SpecGroupsEditor key={draft.category} category={draft.category} sub={draft.subcategory} material={draft.materials[0] || ""} specs={draft.specs} onChange={(next) => setDraft({ ...draft, specs: next })} basic={{ material: draft.materials[0] || "", color: draft.color, style: draft.style, size: draft.size, weight: draft.weight, matLabel, show: { mat: showMat, style: showStyle, color: showColor, size: showSize, weight: showWeight }, onChange: (patch) => setDraft({ ...draft, ...(patch.material !== undefined ? { materials: [patch.material] } : {}), ...(patch.color !== undefined ? { color: patch.color } : {}), ...(patch.style !== undefined ? { style: patch.style } : {}), ...(patch.size !== undefined ? { size: patch.size } : {}), ...(patch.weight !== undefined ? { weight: patch.weight } : {}) }) }} />
+          {draft.kind === "digital" && (
+            <DigitalFieldsEditor
+              category={draft.category}
+              subcategory={draft.subcategory}
+              draft={draft}
+              setDraft={setDraft}
+            />
+          )}
         </section>
         )}
 
