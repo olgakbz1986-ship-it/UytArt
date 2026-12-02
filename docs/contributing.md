@@ -48,7 +48,7 @@
 ```bash
 git clone … && cd UytArt && npm install
 npm run migrate && npm run seed   # или без DATABASE_URL — файловый режим
-npm run dev                       # фронт :5173, API: node server/index.cjs
+npm run dev                       # фронт :3000, API: node server/index.cjs
 npm run test                      # убедитесь, что всё зелёно до правок
 ```
 

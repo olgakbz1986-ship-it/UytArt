@@ -35,13 +35,13 @@ sudo -u postgres createdb -O uyart uyart
 - Проверьте, что таблица `revoked_tokens` существует (миграция 012) и запись с
   `jti` появляется при logout.
 
-**CORS блокирует запрос с localhost:5173**
+**CORS блокирует запрос с localhost:3000**
 - Добавьте origin в `ALLOWED_ORIGINS` сервера (см. ниже).
 
 ## CORS
 
 **`No 'Access-Control-Allow-Origin' header`**
-- Сервер: `ALLOWED_ORIGINS=http://localhost:5173,https://uyart.ru`.
+- Сервер: `ALLOWED_ORIGINS=http://localhost:3000,https://uyart.ru`.
 - Запросы должны идти с `credentials: 'include'`, если используется refresh-cookie.
 - Проверьте, что Nginx не перекрывает заголовки `proxy_hide_header`.
 

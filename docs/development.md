@@ -8,7 +8,7 @@ npm install
 cp .env.example .env.server         # заполните DATABASE_URL, JWT_SECRET
 npm run migrate && npm run seed     # чистая БД с тестовыми данными
 node server/index.cjs &             # API :8787 (файловый режим, если DATABASE_URL пуст)
-npm run dev                         # Vite :5173
+npm run dev                         # Vite :3000 (strictPort, см. vite.config.js)
 ```
 
 Тестовые аккаунты после `seed`: `buyer1@test.local / demo1234`,
