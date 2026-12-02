@@ -224,18 +224,6 @@ export const useDigitalStore = create<DigitalState>()(
         return sub;
       },
 
-      cancelAutoRenew: (subId, planId) => {
-        const session = useAppStore.getState().session;
-        set((s) => ({
-          subscriptions: s.subscriptions.map((x) => (x.id === subId && x.userId === session?.userId
-            ? { ...x, autoRenew: false } : x)),
-        }));
-        fetch(`/api/digital/my/subscriptions/${planId}/auto-renew`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
-          body: JSON.stringify({ autoRenew: false }),
-        }).catch(() => undefined);
-      },
-
       renewSubscription: (subId) => {
         const st = get();
         const sub = st.subscriptions.find((x) => x.id === subId);
