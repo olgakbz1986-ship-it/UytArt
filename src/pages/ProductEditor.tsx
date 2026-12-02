@@ -40,6 +40,7 @@ type Draft = {
   deliveryCourier: boolean;
   deliveryRussia: boolean;
   instant: boolean;
+  downloadLimit?: number;
   deliveryZoneText: string;
   serviceMode: "online" | "visit" | "both";
   manufacturer: string;
@@ -72,6 +73,7 @@ const empty: Draft = {
   deliveryCourier: false,
   deliveryRussia: true,
   instant: false,
+  downloadLimit: 0,
   deliveryZoneText: "",
   serviceMode: "both",
 };
@@ -926,7 +928,30 @@ export function ProductEditorPage() {
         )}
 
         {/* БЛОК 4: ЛОГИСТИКА */}
-        {draft.kind !== "digital" && (
+{draft.kind === "digital" ? (
+<section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
+  <div className="flex items-center gap-2 mb-4">
+    <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">4</span>
+    <h2 className="font-display font-bold text-[18px] text-ink">🔐 Доступ и выдача</h2>
+  </div>
+  <p className="text-[13px] text-ink-soft mb-4">Настройте параметры доступа к цифровому товару после оплаты.</p>
+  <div className="space-y-4">
+    <label className="flex items-center gap-3 p-3 rounded-lg border border-line-soft hover:bg-surface-soft cursor-pointer">
+      <input type="checkbox" checked={draft.instant} onChange={(e) => setDraft({...draft, instant: e.target.checked})} className="w-4 h-4 accent-dark" />
+      <div>
+        <span className="text-[13px] font-bold text-ink">⚡ Мгновенная выдача</span>
+        <p className="text-[11px] text-ink-soft">Файл отправляется покупателю сразу после оплаты через presigned-ссылку (15 минут)</p>
+      </div>
+    </label>
+    <Field label="Лимит скачиваний (0 = безлимит)">
+      <input className="field" type="number" min="0" value={draft.downloadLimit || 0} onChange={(e) => setDraft({...draft, downloadLimit: Number(e.target.value)})} placeholder="0" />
+    </Field>
+    <div className="rounded-xl bg-accent/5 border border-accent/20 p-3">
+      <p className="text-[12px] text-ink-soft"><strong>🔒 Безопасность:</strong> Файл хранится в приватной зоне сервера. Покупатель получает временную ссылку с HMAC-подписью, действительную 15 минут. Повторная выдача — через личный кабинет.</p>
+    </div>
+  </div>
+</section>
+) : (
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center gap-2 mb-4">
             <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">4</span>
@@ -990,7 +1015,7 @@ export function ProductEditorPage() {
             <p className="text-[11px] text-ink-soft mt-1">В карточке товара покупателю из этих городов будет показано подтверждение возможности монтажа и ориентировочные сроки установки.</p>
           </div>
         </section>
-        )}
+)}
 
         {/* БЛОК 5: ПРЕДПРОСМОТР */}
         {/* БЛОК 5: ОПИСАНИЕ (AI-КОМПОЗИТОР) */}
