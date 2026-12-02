@@ -1007,6 +1007,9 @@ export async function initSellerFromServer(uid: string): Promise<void> {
     let ogrn = "";
     let shopLogo: string | undefined;
     let legalType: SellerLegalType | null = (sess && sess.sellerType) || null;
+    /* Тип витрины: читается из серверного профиля; дефолт false (магазин) —
+       консервативно: навязывание «мастера» перепродавцу искажало витрины. */
+    let isMaster = false;
     try {
       const sp = await api.sellerProfileGet();
       const p: Record<string, any> = (sp && sp.ok && sp.profile) ? sp.profile : {};
@@ -1019,6 +1022,7 @@ export async function initSellerFromServer(uid: string): Promise<void> {
       shopLogo = p.shopLogo || undefined;
       const lt = p.legalType || p.legal_type;
       if (lt === "self_employed" || lt === "ip" || lt === "ooo") legalType = lt;
+      if (typeof p.isMaster === "boolean") isMaster = p.isMaster;
     } catch { /* сервер без анкеты — не фатально */ }
     if (!shopName) {
       try {
@@ -1040,7 +1044,7 @@ export async function initSellerFromServer(uid: string): Promise<void> {
       phone: (sess && sess.phone) || "", city, inn, ogrn, legalName: "", legalAddress: "",
       shopLogo, slug, production_region: city, production_city: city,
       commissionRate: getCommissionRate(legalType, "free"),
-      submittedAt: new Date().toISOString(), isMaster: true, acceptsCustomOrders: true,
+      submittedAt: new Date().toISOString(), isMaster, acceptsCustomOrders: true,
       masterName: "", yearsExperience: "", businessStory: "", achievements: "",
       categories: [], productionGallery: [], videoTourUrl: "", docs: {},
     };
