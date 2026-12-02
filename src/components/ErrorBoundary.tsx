@@ -1,6 +1,6 @@
 import { Component } from "react";
 
-export class ErrorBoundary extends Component {
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props) {
     super(props);
     this.state = { hasError: false, error: null };

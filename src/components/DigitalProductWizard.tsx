@@ -246,7 +246,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   <option value="monthly">Ежемесячно</option><option value="yearly">Ежегодно</option>
                 </select>
               </Field>
-              <Field label={`Продукты в подписке (id через запятую)${myPurchasesForSubs.length ? ` · ваши: ${myPurchasesForSubs.map((p) => p.id).join(", ")}` : ""}`}>
+              <Field label={`Продукты в подписке (id через запятую)${myPurchasesForSubs.length ? ` · ваши: ${myPurchasesForSubs.map((p: any) => p.id).join(", ")}` : ""}`}>
                 <input className="field" value={d.includedProducts} onChange={(e) => set("includedProducts", e.target.value)} placeholder="dp-xxx, dp-yyy" />
               </Field>
               <Field label="Уровень тарифа">
@@ -567,7 +567,7 @@ export function DigitalAnalyticsModal({ productId, onClose }: { productId: strin
   const maxCount = Math.max(1, ...days.map((x) => x.count));
 
   const exportCsv = () => {
-    const rows = [["date", "amount_rub", "version"], ...purchases.map((p) => [p.purchasedAt.slice(0, 10), String(product.price), p.purchasedVersion])];
+    const rows = [["date", "amount_rub", "version"], ...purchases.map((p: any) => [p.purchasedAt.slice(0, 10), String(product.price), p.purchasedVersion])];
     const blob = new Blob(["\uFEFF" + rows.map((r) => r.join(";")).join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -595,7 +595,7 @@ export function DigitalAnalyticsModal({ productId, onClose }: { productId: strin
         </div>
         <div className="border-t border-line-soft pt-3 mb-4 max-h-40 overflow-y-auto">
           {purchases.length === 0 && <p className="text-[12.5px] text-ink-mute">Пока нет покупок.</p>}
-          {purchases.map((p) => (
+          {purchases.map((p: any) => (
             <div key={p.id} className="flex justify-between gap-2 text-[12px] py-1 border-b border-line-soft last:border-0">
               <span className="text-ink-soft">{new Date(p.purchasedAt).toLocaleString("ru-RU")}</span>
               <span className="text-ink-mute">v{p.purchasedVersion} · {product.price.toLocaleString("ru-RU")} ₽</span>
