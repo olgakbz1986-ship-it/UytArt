@@ -132,17 +132,17 @@ export interface SubscriptionPlan {
 /** Три публичных тарифа подписки на каталог цифровых продуктов. */
 export const DIGITAL_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
-    id: "dsp-basic", name: "Basic", price: 990, billingCycle: "monthly",
+    id: "basic", name: "Basic", price: 990, billingCycle: "monthly",
     includedProducts: [], tier: "basic",
     features: ["Доступ к базовому каталогу подписки", "До 5 скачиваний в месяц", "Обновления включённых продуктов"],
   },
   {
-    id: "dsp-pro", name: "Pro", price: 2490, billingCycle: "monthly",
+    id: "pro", name: "Pro", price: 2490, billingCycle: "monthly",
     includedProducts: [], tier: "pro",
     features: ["Полный каталог подписки", "Безлимитные скачивания", "Ранний доступ к новинкам", "Приоритетная поддержка"],
   },
   {
-    id: "dsp-enterprise", name: "Enterprise", price: 8900, billingCycle: "monthly",
+    id: "enterprise", name: "Enterprise", price: 19900, billingCycle: "yearly",
     includedProducts: [], tier: "enterprise",
     features: ["Всё из Pro", "Коммерческая лицензия включена", "Персональный менеджер", "API-доступ к каталогу"],
   },

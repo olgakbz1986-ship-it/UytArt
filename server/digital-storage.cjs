@@ -4,7 +4,12 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const SECRET = process.env.JWT_SECRET || 'quantiform-dev-secret';
+const cfg = require('./config.cjs');
+const SECRET = cfg.JWT_SECRET;
+if (!SECRET) {
+  console.error('[FATAL] JWT_SECRET не настроен — presigned-ссылки небезопасны');
+  process.exit(1);
+}
 
 const DIGITAL_UPLOADS_DIR = path.join(__dirname, 'uploads', 'digital');
 const PUBLIC_PREVIEWS_DIR = path.join(__dirname, '..', 'public', 'previews');

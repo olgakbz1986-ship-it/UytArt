@@ -97,7 +97,7 @@ function mount(app, { guard, softGuard, db }) {
         list = list.filter((p) => p.status === "published");
       }
       // приватные поля не покидают сервер до покупки
-      const safe = list.map(({ _systemPrompt, _agentConfig, _fileUrl, ...rest }) => rest);
+      const safe = list.map(({ systemPrompt, agentConfig, fileUrl, ...rest }) => rest);
       res.json({ products: safe });
     } catch (e) { console.error("[DIGITAL LIST ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -109,7 +109,7 @@ function mount(app, { guard, softGuard, db }) {
       const p = s.products.find((x) => x.id === req.params.id);
       if (!p) return res.status(404).json({ error: "not_found" });
       const access = req.userId ? hasDigitalAccess(s, req.userId, p) : { ok: false };
-      const { _systemPrompt, _agentConfig, _fileUrl, ...pub } = p;
+      const { systemPrompt, agentConfig, fileUrl, ...pub } = p;
       const used = req.userId ? (s.testDrives[`${req.userId}:${p.id}`]?.count || 0) : 0;
       res.json({ product: pub, hasAccess: access.ok, accessVia: access.via || null, testDrivesUsed: used, testDrivesLeft: Math.max(0, (p.testDriveLimit || 2) - used) });
     } catch (e) { console.error("[DIGITAL GET ERROR]", e); res.status(500).json({ error: "server" }); }
@@ -136,7 +136,25 @@ function mount(app, { guard, softGuard, db }) {
         stats: { downloads: 0, revenue: 0, rating: 0, salesCount: 0 },
         testDriveLimit: typeof b.testDriveLimit === "number" ? b.testDriveLimit : 2,
         status: "published", createdAt: now, updatedAt: now,
-        ...(b.extras || {}),                        // специфичные поля типа (systemPrompt, techStack…)
+        ...(b.techStack !== undefined ? { techStack: b.techStack } : {}),
+        ...(b.demoUrl !== undefined ? { demoUrl: b.demoUrl } : {}),
+        ...(b.includesSourceCode !== undefined ? { includesSourceCode: b.includesSourceCode } : {}),
+        ...(b.systemPrompt !== undefined ? { systemPrompt: b.systemPrompt } : {}),
+        ...(b.exampleInputs !== undefined ? { exampleInputs: b.exampleInputs } : {}),
+        ...(b.exampleOutputs !== undefined ? { exampleOutputs: b.exampleOutputs } : {}),
+        ...(b.targetAI !== undefined ? { targetAI: b.targetAI } : {}),
+        ...(b.skillFormat !== undefined ? { skillFormat: b.skillFormat } : {}),
+        ...(b.compatibleAgents !== undefined ? { compatibleAgents: b.compatibleAgents } : {}),
+        ...(b.documentation !== undefined ? { documentation: b.documentation } : {}),
+        ...(b.agentConfig !== undefined ? { agentConfig: b.agentConfig } : {}),
+        ...(b.modelProvider !== undefined ? { modelProvider: b.modelProvider } : {}),
+        ...(b.requiresHosting !== undefined ? { requiresHosting: b.requiresHosting } : {}),
+        ...(b.monthlyTokenLimit !== undefined ? { monthlyTokenLimit: b.monthlyTokenLimit } : {}),
+        ...(b.billingCycle !== undefined ? { billingCycle: b.billingCycle } : {}),
+        ...(b.includedProducts !== undefined ? { includedProducts: b.includedProducts } : {}),
+        ...(b.tier !== undefined ? { tier: b.tier } : {}),
+        ...(b.features !== undefined ? { features: b.features } : {}),
+        ...(b.extras || {})
       };
       writeSeg((s) => { s.products.push(product); s.versions.push({ id: crypto.randomUUID(), productId: product.id, version: "1.0", fileUrl: product.fileUrl, releasedAt: now }); });
       res.json({ productId: product.id });
@@ -160,7 +178,7 @@ function mount(app, { guard, softGuard, db }) {
       });
       if (denied) { logSecurity(null, { userId: req.userId, endpoint: "PATCH /api/digital/products/" + req.params.id, productId: req.params.id, ipAddress: clientIp(req), action: "ownership_violation" }); return res.status(403).json({ error: "forbidden" }); }
       if (!updated) return res.status(404).json({ error: "not_found" });
-      const { _systemPrompt, _agentConfig, _fileUrl, ...pub } = updated;
+      const { systemPrompt, agentConfig, fileUrl, ...pub } = updated;
       res.json({ product: pub });
     } catch (e) { console.error("[DIGITAL PATCH ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -333,7 +351,7 @@ function mount(app, { guard, softGuard, db }) {
       const items = s.purchases.filter((x) => x.userId === req.userId).sort((a, b) => Date.parse(b.purchasedAt) - Date.parse(a.purchasedAt)).map((x) => {
         const p = s.products.find((pp) => pp.id === x.productId);
         if (!p) return { ...x, product: null, note: "Продавец удалил товар. Скачанные файлы остаются у вас." };
-        const { _systemPrompt, _agentConfig, _fileUrl, ...pub } = p;
+        const { systemPrompt, agentConfig, fileUrl, ...pub } = p;
         return { ...x, product: pub, updateAvailable: pub.version !== x.purchasedVersion };
       });
       res.json({ purchases: items });
@@ -348,7 +366,7 @@ function mount(app, { guard, softGuard, db }) {
       if (!p) return res.status(404).json({ error: "not_found" });
       const access = req.userId ? hasDigitalAccess(s, req.userId, p) : { ok: false };
       if (!access.ok && p.ownerId !== req.userId) return res.status(403).json({ error: "no_access" });
-      res.json({ versions: s.versions.filter((v) => v.productId === p.id).sort((a, b) => Date.parse(b.releasedAt) - Date.parse(a.releasedAt)).map(({ _fileUrl, ...v }) => v) });
+      res.json({ versions: s.versions.filter((v) => v.productId === p.id).sort((a, b) => Date.parse(b.releasedAt) - Date.parse(a.releasedAt)).map(({ fileUrl, ...v }) => v) });
     } catch (e) { console.error("[DIGITAL VERSIONS ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
@@ -402,7 +420,7 @@ function mount(app, { guard, softGuard, db }) {
         },
         salesByDay: byDay,
         recentPurchases: myPurchases.slice(-20).reverse(),
-        products: mine.map(({ _systemPrompt, _agentConfig, _fileUrl, ...rest }) => rest),
+        products: mine.map(({ systemPrompt, agentConfig, fileUrl, ...rest }) => rest),
       });
     } catch (e) { console.error("[DIGITAL ANALYTICS ERROR]", e); res.status(500).json({ error: "server" }); }
   });

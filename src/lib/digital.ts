@@ -130,7 +130,7 @@ export const useDigitalStore = create<DigitalState>()(
           } catch { /* ignore */ }
           void u;
         });
-        fetch(`/api/digital/products/${id}/versions`, {
+        fetch(`/api/digital/${id}/version`, {
           method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
           body: JSON.stringify({ version, fileUrl }),
         }).catch(() => undefined);
@@ -217,20 +217,20 @@ export const useDigitalStore = create<DigitalState>()(
           currentPeriodStart: start.toISOString(), currentPeriodEnd: end.toISOString(), autoRenew: true,
         };
         set((s) => ({ subscriptions: [sub, ...s.subscriptions.filter((x) => !(x.userId === session.userId && x.planId === planId && x.status === "active"))] }));
-        fetch("/api/digital/subscriptions", {
+        fetch("/api/digital/subscriptions/checkout", {
           method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
           body: JSON.stringify({ planId }),
         }).catch(() => undefined);
         return sub;
       },
 
-      cancelAutoRenew: (subId) => {
+      cancelAutoRenew: (subId, planId) => {
         const session = useAppStore.getState().session;
         set((s) => ({
           subscriptions: s.subscriptions.map((x) => (x.id === subId && x.userId === session?.userId
             ? { ...x, autoRenew: false } : x)),
         }));
-        fetch(`/api/digital/subscriptions/${subId}`, {
+        fetch(`/api/digital/my/subscriptions/${planId}/auto-renew`, {
           method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
           body: JSON.stringify({ autoRenew: false }),
         }).catch(() => undefined);
