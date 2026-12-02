@@ -864,8 +864,8 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
   const nextFromStep1 = () => {
     if (!s.legalType) { setErr("Выберите юридический статус."); return; }
-    if (s.shopName.trim().length < 2 || s.contactName.trim().length < 2 || !s.email.includes("@") || (s.legalType !== "ooo" && s.masterName.trim().length < 2)) {
-      setErr("Заполните название магазина, ФИО, email" + (s.legalType !== "ooo" ? " и имя мастера." : ".")); return;
+    if (s.shopName.trim().length < 2 || s.contactName.trim().length < 2 || !s.email.includes("@") || (s.isMaster && s.masterName.trim().length < 2)) {
+      setErr("Заполните название " + (s.isMaster ? "мастерской" : "магазина") + ", ФИО, email" + (s.isMaster ? " и имя мастера." : ".")); return;
     }
     /* Валидация реквизитов по типу: ИНН 12/10, ОГРНИП 15, ОГРН 13, КПП 9 */
     const needInn = s.legalType === "ooo" ? 10 : 12;
@@ -935,8 +935,21 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
       {/* ШАГ 1: юрлицо */}
       {s.status === "inactive" && (
         <div className="bg-surface rounded-2xl shadow-card p-6 fade-up">
-          <h2 className="font-display font-bold text-[19px] text-ink mb-1">Шаг 1 из 4 · Юридический статус</h2>
-          <p className="text-[12.5px] text-ink-mute mb-5">От статуса зависят взнос, комиссия и комплект документов.</p>
+          <h2 className="font-display font-bold text-[19px] text-ink mb-1">Шаг 1 из 4 · Тип продавца и юридический статус</h2>
+          <p className="text-[12.5px] text-ink-mute mb-5">От типа продавца и статуса зависят взнос, комиссия и комплект документов.</p>
+          {/* Тип продавца: мастер-производитель или магазин — развилка задаёт состав полей шага */}
+          <div className="grid sm:grid-cols-2 gap-3 mb-6">
+            <button type="button" onClick={() => { s.setInfo({ isMaster: true }); setErr(""); }}
+              className={`text-left rounded-xl border p-4 transition-all cursor-pointer ${s.isMaster ? "border-dark bg-cream shadow-card" : "border-line hover:border-ink-mute"}`}>
+              <p className="font-bold text-[15px] text-ink">🛠 Мастер-производитель</p>
+              <p className="text-[11.5px] text-ink-mute mt-0.5">Изготавливаю и продаю свои изделия</p>
+            </button>
+            <button type="button" onClick={() => { s.setInfo({ isMaster: false }); setErr(""); }}
+              className={`text-left rounded-xl border p-4 transition-all cursor-pointer ${!s.isMaster ? "border-dark bg-cream shadow-card" : "border-line hover:border-ink-mute"}`}>
+              <p className="font-bold text-[15px] text-ink">🏪 Магазин</p>
+              <p className="text-[11.5px] text-ink-mute mt-0.5">Перепродаю товары других авторов</p>
+            </button>
+          </div>
           <div className="grid sm:grid-cols-3 gap-3 mb-6">
             {SELLER_TYPES.map((t) => (
               <button key={t.type} onClick={() => { s.setLegalType(t.type); setErr(""); }}
@@ -962,14 +975,14 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
             {s.legalType === "ooo" ? (
               <>
                 <Field label="Название организации" required><input className="field" value={s.legalName || ""} onChange={(e) => s.setInfo({ legalName: e.target.value })} placeholder="ООО «Глиняный дом»" /></Field>
-                <Field label="Название магазина" required><input className="field" value={s.shopName} onChange={(e) => s.setInfo({ shopName: e.target.value })} placeholder="Глиняный дом" /></Field>
+                <Field label={s.isMaster ? "Название мастерской / бренда" : "Название магазина"} required><input className="field" value={s.shopName} onChange={(e) => s.setInfo({ shopName: e.target.value })} placeholder="Глиняный дом" /></Field>
                 <Field label="ФИО руководителя" required><input className="field" value={s.contactName} onChange={(e) => s.setInfo({ contactName: e.target.value })} placeholder="Ковалёва Мария Сергеевна" /></Field>
                 <Field label="Должность руководителя"><input className="field" value={s.directorTitle || ""} onChange={(e) => s.setInfo({ directorTitle: e.target.value })} placeholder="Генеральный директор" /></Field>
               </>
             ) : (
               <>
-                <Field label="Название магазина" required><input className="field" value={s.shopName} onChange={(e) => s.setInfo({ shopName: e.target.value })} placeholder="Глиняный дом" /></Field>
-                <Field label="Имя мастера" required><input className="field" value={s.masterName} onChange={(e) => s.setInfo({ masterName: e.target.value })} placeholder="Мария" /></Field>
+                <Field label={s.isMaster ? "Название мастерской / бренда" : "Название магазина"} required><input className="field" value={s.shopName} onChange={(e) => s.setInfo({ shopName: e.target.value })} placeholder="Глиняный дом" /></Field>
+                {s.isMaster && (<Field label="Имя мастера" required><input className="field" value={s.masterName} onChange={(e) => s.setInfo({ masterName: e.target.value })} placeholder="Мария" /></Field>)}
                 <Field label="ФИО" required><input className="field" value={s.contactName} onChange={(e) => s.setInfo({ contactName: e.target.value })} placeholder="Ковалёва Мария Сергеевна" /></Field>
               </>
             )}
@@ -1048,7 +1061,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
           {/* блок «О мастере» */}
           <div className="mt-6 pt-6 border-t border-line-soft">
-            <p className="font-display font-bold text-[16px] text-ink mb-1">{s.legalType === "ooo" ? "О компании" : s.legalType === "ip" ? "О бизнесе" : "О мастере"}</p>
+            <p className="font-display font-bold text-[16px] text-ink mb-1">{s.isMaster ? (s.legalType === "ooo" ? "О компании" : s.legalType === "ip" ? "О бизнесе" : "О мастере") : "О магазине"}</p>
             <p className="text-[12px] text-ink-mute mb-4">{s.legalType === "ooo" ? "Расскажите о компании — это повышает доверие покупателей. Сервис распределит вас по категориям." : "Расскажите о становлении бизнеса — это повышает доверие покупателей. Сервис распределит вас по категориям."}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <Field label={s.legalType === "ooo" || s.legalType === "ip" ? "Лет на рынке" : "Лет опыта"}><input className="field" value={s.yearsExperience} onChange={(e) => s.setInfo({ yearsExperience: e.target.value })} placeholder="7" /></Field>
