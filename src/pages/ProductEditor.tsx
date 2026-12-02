@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, DigitalProductFields } from "../components/DigitalProductWizard";
 import { useDigitalStore } from "../lib/digital";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Upload, Check, Save, Send, Download, Star, RefreshCw } from "lucide-react";
+import { ArrowLeft, Upload, Check, Send, Download, Star, RefreshCw } from "lucide-react";
 import { useSellerAccount, useSellerReg } from "../lib/seller";
 import { useAppStore } from "../lib/store";
 import { SpecGroupsEditor } from "../components/SpecGroupsEditor";
@@ -755,46 +755,7 @@ export function ProductEditorPage() {
     }, 1000);
   };
 
-  const handleSaveDraft = () => {
-    const currentDraft = draftRef.current;
-    const draftIdToUse = id || draftId || "d" + Date.now().toString(36);
-    const data = {
-      id: draftIdToUse,
-      name: currentDraft.name.trim() || "Без названия",
-      category: currentDraft.category, subcategory: currentDraft.subcategory,
-      price: currentDraft.price ? +currentDraft.price : 0,
-      description: currentDraft.description.trim(),
-      materials: currentDraft.materials,
-      style: currentDraft.style || undefined,
-      color: currentDraft.color || undefined,
-      size: currentDraft.size || undefined,
-      weight: currentDraft.weight ? +currentDraft.weight : undefined,
-      specs: currentDraft.specs.filter((s) => s.key.trim() && s.value.trim()).map(({ id, key, value }) => ({ id, key, value })),
-      media: currentDraft.media,
-      sellerCity: currentDraft.sellerCity,
-      ...geoPayload(currentDraft),
-      instant: currentDraft.instant,
-      isDraft: editItem ? editItem.isDraft !== false : true,
-      draftSavedAt: new Date().toISOString(),
-      createdAt: editItem?.createdAt || new Date().toISOString(),
-    };
-    
-    if (id) {
-      acc.updateProduct(id, data);
-    } else {
-      if (!draftId) {
-        // Первый раз создаём черновик
-        acc.addProduct(data);
-        setDraftId(draftIdToUse);
-      } else {
-        // Обновляем существующий черновик
-        acc.updateProduct(draftId, data);
-      }
-    }
-    
-    setSavedDraft(true);
-    setTimeout(() => setSavedDraft(false), 2000);
-  };
+
 
   // Автосохранение черновика (вызывается при изменениях с дебаунсом)
 
@@ -873,7 +834,7 @@ export function ProductEditorPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <button onClick={handleSaveDraft} disabled={savedDraft} className="h-10 px-4 rounded-[10px] bg-line-soft text-ink font-bold hover:bg-line transition-colors disabled:opacity-50 cursor-pointer flex items-center">{savedDraft ? <><Check size={16} className="mr-2" /> Сохранено!</> : <><Save size={16} className="mr-2" /> Сохранить черновик</>}</button>
+            
             {isPublishedMode ? (
               <button onClick={handlePublish} disabled={publishing} className="h-10 px-4 rounded-[10px] bg-accent text-ink font-bold hover:bg-accent-deep transition-colors disabled:opacity-50 cursor-pointer flex items-center">
                 {publishing ? "Применение..." : <><Check size={16} className="mr-2" /> Применить изменения</>}
