@@ -1,0 +1,13 @@
+--- a/src/pages/profile.tsx
++++ b/src/pages/profile.tsx
+@@ -500,7 +500,9 @@
+         <div className="fade-up space-y-4">
+           <p className="text-[13px] text-ink-soft">Настройки · уровень тарифа <strong style={{ color: tier.accent }}>{PLAN_NAME[buyerPlan]}</strong> — чем выше тариф, тем больше разделов доступно.</p>
+ 
++          <p className="text-[13px] text-ink-soft">
++            Настройки · уровень тарифа <strong style={{ color: tier.accent }}>{PLAN_NAME[buyerPlan]}</strong> — 
++            {PLAN_NAME[buyerPlan] === 'Легенда' ? 'все возможности платформы уже открыты в полном объёме.' : 'чем выше тариф, тем больше разделов доступно.'}
++          </p>
+ 
+           {/* Профиль — доступен и полностью редактируем на любом тарифе */}
+           <SettingsSection title="Профиль" icon={<Settings size={15} />} minLevel={0} level={tier.level} accent={tier.accent}>

@@ -2273,7 +2273,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
       {tab === "settings" && (
         <ErrorBoundary>
           <div className="fade-up space-y-4">
-          <p className="text-[13px] text-ink-soft">Настройки · тариф <strong style={{ color: lvlMeta.accent }}>{sellerPlanById(lt, planId)?.name}</strong> — чем выше тариф, тем больше разделов доступно.</p>
+          <p className="text-[13px] text-ink-soft">Настройки · тариф <strong style={{ color: lvlMeta.accent }}>{sellerPlanById(lt, planId)?.name}</strong> — {sellerPlanById(lt, planId)?.name === 'Легенда' ? 'все возможности платформы уже открыты в полном объёме.' : 'чем выше тариф, тем больше разделов доступно.'}</p>
 
           <div className="mb-5"><SellerAvatar /></div>
           {/* Профиль и юр. данные — доступны и редактируемы на любом тарифе */}
@@ -2692,7 +2692,7 @@ export function AboutPage() {
   return (
     <div>
       {/* ---------- открытие: манифест ---------- */}
-      <section className="relative overflow-hidden bg-dark text-cream">
+      <section className="glow-green relative overflow-hidden bg-dark text-cream">
 
         <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 py-20 sm:py-28">
           <Reveal>
@@ -3166,7 +3166,7 @@ export function AboutPage() {
       </section>
 
       {/* ---------- технологии ---------- */}
-      <section className="relative overflow-hidden bg-dark text-cream">
+      <section className="glow-green relative overflow-hidden bg-dark text-cream">
         <div className="absolute inset-0" style={{ backgroundImage: "radial-gradient(circle at 80% 15%, rgba(217,142,50,0.18) 0, transparent 45%), radial-gradient(circle at 15% 85%, rgba(45,95,76,0.45) 0, transparent 50%)" }} />
         <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 py-20">
           <Reveal>

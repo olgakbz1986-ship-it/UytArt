@@ -587,7 +587,7 @@ function PinterestIcon() {
 /* ---------- футер ---------- */
 export function Footer() {
   return (
-    <footer className="bg-dark text-cream mt-16">
+    <footer className="glow-green bg-dark text-cream mt-16">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
         <span className="text-[12px] text-cream/50">© 2026 Quantiform. Все права защищены</span>
         <div className="flex items-center gap-3 sm:gap-4">

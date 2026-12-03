@@ -499,8 +499,137 @@ body { background-attachment: fixed; }
   background-repeat: no-repeat, no-repeat;
 }
 .hero-bg {
+  position: relative;
+  overflow: hidden;
+  background-color: #1e3a2f;
   background-image: linear-gradient(rgba(12,28,20,0.42), rgba(12,28,20,0.62)), url("/img/hero-bg.jpg");
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
+  background-size: cover;
+  background-position: center;
+}
+
+/* анимированный слой перелива поверх статичной текстуры */
+.hero-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Полупрозрачный градиент, который двигается */
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255,255,255,0.0),
+    rgba(255,255,255,0.12) 4%,
+    rgba(255,255,255,0.0) 8%
+  );
+  background-size: 300% 100%;
+  background-position: 0 0;
+  mix-blend-mode: overlay;
+  animation: pattern-wave 40s linear infinite;
+  opacity: 0.8; /* Чуть приглушаем, чтобы не было слишком ярко */
+}
+
+@keyframes greenGlowSweep {
+  0%   { background-position: 0% 0%;   opacity: 0.7; }
+  50%  { background-position: 50% 0%;  opacity: 1; }
+  100% { background-position: 100% 0%; opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg::before {
+    animation: none;
+    background-position: 50% 0;
+    opacity: 0.4;
+  }
+}
+
+/* утилита для кнопок и мелких зелёных элементов */
+.btn-green-accent {
+  position: relative;
+  z-index: 1;
+  background-color: #1e3a2f;
+  color: #fff6eb;
+}
+
+.btn-green-accent::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(120deg,
+    rgba(45,95,76,0) 0%,
+    rgba(0,180,100,0.5) 50%,
+    rgba(45,95,76,0) 100%);
+  background-size: 300% 100%;
+  mix-blend-mode: soft-light;
+  animation: greenGlowSweep 12s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-green-accent::after { animation: none; opacity: 0; }
+}
+
+/* ==== утилита перелива: навешивается ПОВЕРХ .bg-dark или своего тёмного фона ==== */
+.glow-green {
+  position: relative;
+  overflow: hidden;
+}
+.glow-green::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Полупрозрачный градиент, который двигается */
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255,255,255,0.0),
+    rgba(255,255,255,0.12) 4%,
+    rgba(255,255,255,0.0) 8%
+  );
+  background-size: 300% 100%;
+  background-position: 0 0;
+  mix-blend-mode: overlay;
+  animation: pattern-wave 25s linear infinite;
+  opacity: 0.8; /* Чуть приглушаем, чтобы не было слишком ярко */
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow-green::before {
+    animation: none;
+    background-position: 50% 0;
+    opacity: 0.4;
+  }
+}
+/* компактная версия для кнопок и мелких элементов */
+.glow-green--fast::before {
+  animation-duration: 12s;
+}
+
+
+/* --- Green Glow System --- */
+:root {
+  --gf-base: rgba(12, 28, 20, 0.6);
+  --gf-glow-start: rgba(0, 100, 50, 0.3);
+  --gf-glow-end: rgba(0, 200, 100, 0.4);
+}
+
+@keyframes greenGlowPulse {
+  0%, 100% {
+    background: linear-gradient(135deg, var(--gf-glow-start), var(--gf-glow-end), var(--gf-glow-start));
+    opacity: 0.6;
+  }
+  50% {
+    background: linear-gradient(135deg, var(--gf-glow-end), var(--gf-glow-start), var(--gf-glow-end));
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .green-glow-animation {
+    animation: none;
+    background: var(--gf-base);
+  }
+}
+
+@keyframes pattern-wave {
+  0%   { background-position: 0 0; }
+  100% { background-position: 100% 0; }
 }
