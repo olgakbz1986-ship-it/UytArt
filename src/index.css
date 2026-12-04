@@ -502,7 +502,7 @@ body { background-attachment: fixed; }
   position: relative;
   overflow: hidden;
   background-color: #1e3a2f;
-  background-image: linear-gradient(rgba(12,28,20,0.42), rgba(12,28,20,0.62)), url("/img/hero-bg.jpg");
+  background-image: linear-gradient(rgba(12,28,20,0.12), rgba(12,28,20,0.22)), url("/img/hero-bg.jpg");
   background-size: cover;
   background-position: center;
 }
