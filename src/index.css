@@ -501,30 +501,45 @@ body { background-attachment: fixed; }
 .hero-bg {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   background-color: #1e3a2f;
   background-image: linear-gradient(rgba(12,28,20,0.42), rgba(12,28,20,0.62)), url("/img/hero-bg.jpg");
   background-size: cover;
   background-position: center;
 }
 
-/* анимированный слой перелива поверх статичной текстуры */
-.hero-bg::before {
+/* ---------- Живые лучи: вертикальные световые полосы панно ---------- */
+.hero-bg::before,
+.glow-green::before {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
-  /* Полупрозрачный градиент, который двигается */
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(255,255,255,0.0),
-    rgba(255,255,255,0.12) 4%,
-    rgba(255,255,255,0.0) 8%
-  );
-  background-size: 300% 100%;
-  background-position: 0 0;
-  mix-blend-mode: overlay;
-  animation: pattern-wave 40s linear infinite;
-  opacity: 0.8; /* Чуть приглушаем, чтобы не было слишком ярко */
+  background-image:
+    repeating-linear-gradient(90deg,
+      rgba(124,179,66,0) 0px,
+      rgba(124,179,66,.16) 20px,
+      rgba(212,165,116,.10) 38px,
+      rgba(124,179,66,0) 60px),
+    linear-gradient(90deg,
+      rgba(45,95,76,0) 0%,
+      rgba(76,138,109,.34) 44%,
+      rgba(217,142,50,.20) 56%,
+      rgba(45,95,76,0) 100%);
+  background-size: 120px 100%, 240% 100%;
+  background-repeat: repeat, no-repeat;
+  background-position: 0 0, 0% 0;
+  mix-blend-mode: screen;
+  animation: raysDrift 24s linear infinite, raysGlow 6.5s ease-in-out infinite;
+}
+ raysDrift {
+  0%   { background-position: 0 0, 0% 0; }
+  100% { background-position: 120px 0, 100% 0; }
+}
+ raysGlow {
+  0%, 100% { opacity: .55; }
+  50%      { opacity: 1; }
 }
 
 @keyframes greenGlowSweep {
@@ -534,10 +549,11 @@ body { background-attachment: fixed; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-bg::before {
+  .hero-bg::before,
+  .glow-green::before {
     animation: none;
-    background-position: 50% 0;
-    opacity: 0.4;
+    background-position: 0 0, 50% 0;
+    opacity: .5;
   }
 }
 
@@ -572,33 +588,9 @@ body { background-attachment: fixed; }
 .glow-green {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
 }
-.glow-green::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  /* Полупрозрачный градиент, который двигается */
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(255,255,255,0.0),
-    rgba(255,255,255,0.12) 4%,
-    rgba(255,255,255,0.0) 8%
-  );
-  background-size: 300% 100%;
-  background-position: 0 0;
-  mix-blend-mode: overlay;
-  animation: pattern-wave 25s linear infinite;
-  opacity: 0.8; /* Чуть приглушаем, чтобы не было слишком ярко */
-}
-@media (prefers-reduced-motion: reduce) {
-  .glow-green::before {
-    animation: none;
-    background-position: 50% 0;
-    opacity: 0.4;
-  }
-}
-/* компактная версия для кнопок и мелких элементов */
+@media/* компактная версия для кнопок и мелких элементов */
 .glow-green--fast::before {
   animation-duration: 12s;
 }
