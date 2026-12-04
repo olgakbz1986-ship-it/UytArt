@@ -586,14 +586,14 @@ function PinterestIcon() {
 function TenChatIcon() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M4 5h16v3.6h-6.1V19h-3.8V8.6H4V5z" />
+      <path fillRule="evenodd" d="M4 6 Q4 4 6 4 L18 4 Q20 4 20 6 L20 13 Q20 15 18 15 L11 15 L8 18 L8 15 L6 15 Q4 15 4 13 Z M8.5 6.5 L15.5 6.5 L15.5 8.5 L13 8.5 L13 12.5 L11 12.5 L11 8.5 L8.5 8.5 Z" />
     </svg>
   );
 }
 function VcRuIcon() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M1.8 6.5h3l2.1 7 2.1-7h3l-3.7 13h-2.8z M21.2 7.8A5 5 0 1 0 21.2 16.2L19.6 14A2.6 2.6 0 1 1 19.6 10Z" />
+      <text x="12" y="15.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fill="currentColor">vc.ru</text>
     </svg>
   );
 }
