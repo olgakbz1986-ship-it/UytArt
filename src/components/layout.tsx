@@ -583,6 +583,20 @@ function PinterestIcon() {
     </svg>
   );
 }
+function TenChatIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M4 5h16v3.6h-6.1V19h-3.8V8.6H4V5z" />
+    </svg>
+  );
+}
+function VcRuIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M1.8 6.5h3l2.1 7 2.1-7h3l-3.7 13h-2.8z M21.2 7.8A5 5 0 1 0 21.2 16.2L19.6 14A2.6 2.6 0 1 1 19.6 10Z" />
+    </svg>
+  );
+}
 
 /* ---------- футер ---------- */
 export function Footer() {
@@ -604,6 +618,14 @@ export function Footer() {
             <a href="https://pinterest.com/uyutart" target="_blank" rel="noopener noreferrer" aria-label="Pinterest"
               className="w-9 h-9 rounded-[10px] bg-white/10 flex items-center justify-center text-cream/80 hover:bg-accent hover:text-ink transition-colors duration-200">
               <PinterestIcon />
+            </a>
+            <a href="https://tenchat.ru/uyutart" target="_blank" rel="noopener noreferrer" aria-label="TenChat"
+              className="w-9 h-9 rounded-[10px] bg-white/10 flex items-center justify-center text-cream/80 hover:bg-accent hover:text-ink transition-colors duration-200">
+              <TenChatIcon />
+            </a>
+            <a href="https://vc.ru/@uyutart" target="_blank" rel="noopener noreferrer" aria-label="VC.RU"
+              className="w-9 h-9 rounded-[10px] bg-white/10 flex items-center justify-center text-cream/80 hover:bg-accent hover:text-ink transition-colors duration-200">
+              <VcRuIcon />
             </a>
           </div>
         </div>
