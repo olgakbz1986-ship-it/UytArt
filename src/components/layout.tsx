@@ -593,8 +593,8 @@ function TenChatIcon() {
 function VcRuIcon() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <text x="12" y="10.5" textAnchor="middle" fontSize="10" fontWeight="800" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fill="currentColor">vc</text>
-      <text x="12" y="20" textAnchor="middle" fontSize="10" fontWeight="800" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fill="currentColor">.ru</text>
+      <text x="12" y="10.5" textAnchor="middle" fontSize="12.5" fontWeight="800" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fill="currentColor">vc</text>
+      <text x="12" y="20" textAnchor="middle" fontSize="12.5" fontWeight="800" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fill="currentColor">.ru</text>
     </svg>
   );
 }
