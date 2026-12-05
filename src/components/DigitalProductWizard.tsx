@@ -39,6 +39,7 @@ export const emptyDraft = () => ({
   type: "" as DigitalProductType | "",
   title: "", description: "", price: "", licenseType: "personal" as LicenseType, version: "1.0",
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
+  previewMode: "image" as "image" | "video" | "demo" | "3d",
   aiCover: "", aiBullets: [] as string[],
   /* site */ techStack: "", demoUrl: "", includesSourceCode: false,
   /* prompt */ systemPrompt: "", exampleInputs: [""], exampleOutputs: [""], targetAI: "gpt4" as TargetAIModel,
@@ -141,7 +142,9 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
   };
 
   const uploadPreview = async (f: File) => {
-    if (!/image\/(png|jpeg)/.test(f.type)) { alert("Превью: только png или jpg"); return; }
+    const isImage = /image\/(png|jpeg)/.test(f.type);
+    const isVideo = /video\/(mp4|webm)/.test(f.type);
+    if (!isImage && !isVideo) { alert("Превью: только png/jpg или mp4/webm"); return; }
     setBusy(true);
     try {
       const buf = await f.arrayBuffer();
@@ -150,11 +153,23 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
         body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
       });
       const j = await r.json();
-      if (r.ok && j.previewUrl) set("previewUrl", j.previewUrl); else alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить превью");
+      if (r.ok && j.previewUrl) {
+        set("previewUrl", j.previewUrl);
+        set("previewMode", isVideo ? "video" : "image");
+      } else {
+        alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить превью");
+      }
     } catch {
-      /* офлайн: генерируем data-URL с водяным знаком на canvas */
-      const url = await makeWatermarkedDataUrl(f);
-      set("previewUrl", url);
+      /* офлайн: для картинок — canvas с водяным знаком, для видео — data-URL */
+      if (isImage) {
+        const url = await makeWatermarkedDataUrl(f);
+        set("previewUrl", url);
+        set("previewMode", "image");
+      } else {
+        const url = URL.createObjectURL(f);
+        set("previewUrl", url);
+        set("previewMode", "video");
+      }
     }
     set("previewName", f.name);
     setBusy(false);
@@ -185,7 +200,13 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                     <input type="file" accept="image/png,image/jpeg" className="hidden"
                       onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
                   </label>
-                  {d.previewUrl && <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />}
+                  {d.previewUrl && (
+                    d.previewMode === "video" ? (
+                      <video src={d.previewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
+                    ) : (
+                      <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
+                    )
+                  )}
                 </div>
               </div>
             </div>
@@ -329,7 +350,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     }
     if (step === 3) {
       if (!d.fileUrl && !editing) e.push("Загрузите файл продукта.");
-      if (!d.previewUrl) e.push("Загрузите изображение превью (png/jpg).");
+      if (!d.previewUrl) e.push("Загрузите превью (png/jpg или mp4/webm).");
     }
     if (step === 4 && d.type === "prompt") {
       if (!d.systemPrompt.trim()) e.push("Заполните системный промт (он скрыт до покупки).");
