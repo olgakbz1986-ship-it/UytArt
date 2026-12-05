@@ -99,7 +99,7 @@ export function DigitalProductView() {
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
-      <Link to="/catalog" className="text-blue-600 hover:underline mb-4 inline-block">← Назад в каталог</Link>
+      <Link to="/catalog" className="text-accent-deep hover:text-accent mb-4 inline-block font-semibold transition-colors">← Назад в каталог</Link>
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Левая колонка: превью */}
@@ -111,7 +111,7 @@ export function DigitalProductView() {
               <img src={product.previewUrl} alt={product.title} className="w-full rounded-lg shadow-lg" />
             )
           ) : (
-            <div className="w-full h-64 bg-gray-200 rounded-lg flex items-center justify-center text-gray-500">
+            <div className="w-full h-64 bg-cream border border-line-soft rounded-lg flex items-center justify-center text-ink-mute">
               Нет превью
             </div>
           )}
@@ -120,27 +120,27 @@ export function DigitalProductView() {
         {/* Правая колонка: информация */}
         <div>
           <h1 className="text-3xl font-bold mb-2">{product.title}</h1>
-          <div className="text-2xl font-bold text-green-600 mb-4">{product.price} ₽</div>
+          <div className="text-2xl font-bold text-accent-deep mb-4">{product.price} ₽</div>
           
           <div className="mb-4">
-            <span className="inline-block bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
+            <span className="inline-block bg-accent-soft text-accent-deep px-3 py-1 rounded-full text-sm font-medium">
               {product.type === "site" && "Сайт / шаблон"}
               {product.type === "prompt" && "Промт"}
               {product.type === "skill" && "Скилл для ИИ"}
               {product.type === "agent" && "ИИ-агент"}
               {product.type === "subscription" && "Подписка"}
             </span>
-            <span className="ml-2 text-sm text-gray-500">Версия {product.version}</span>
+            <span className="ml-2 text-sm text-ink-mute">Версия {product.version}</span>
           </div>
 
-          <p className="text-gray-700 mb-6 whitespace-pre-line">{product.description}</p>
+          <p className="text-ink-soft mb-6 whitespace-pre-line">{product.description}</p>
 
           {/* Специфичные поля по типу */}
           {product.type === "site" && (
             <div className="mb-4">
               <strong>Технологии:</strong> {(product as any).techStack?.join(", ")}
               {(product as any).demoUrl && (
-                <div><a href={(product as any).demoUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">Демо</a></div>
+                <div><a href={(product as any).demoUrl} target="_blank" rel="noreferrer" className="text-accent-deep hover:text-accent font-semibold transition-colors">Демо</a></div>
               )}
             </div>
           )}
@@ -180,7 +180,7 @@ export function DigitalProductView() {
 
           {/* Блок тест-драйва */}
           {showTestDrive && (
-            <div ref={testDriveRef} className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <div ref={testDriveRef} className="mt-6 p-4 bg-accent-soft border border-accent/30 rounded-lg">
               <h3 className="font-bold mb-2">Тест-драйв (бесплатно, {product.testDriveLimit} попытки)</h3>
               <textarea
                 value={testDriveInput}
