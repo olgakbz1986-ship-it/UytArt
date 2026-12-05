@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Model3DViewer } from "../components/Model3DViewer";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../lib/store";
 import type { DigitalProduct, PromptProduct, AgentProduct } from "../types/digital";
@@ -104,7 +105,11 @@ export function DigitalProductView() {
         {/* Левая колонка: превью */}
         <div>
           {product.previewUrl ? (
-            <img src={product.previewUrl} alt={product.title} className="w-full rounded-lg shadow-lg" />
+            product.type === "3d_model" && (product as any).previewMode === "3d" ? (
+              <Model3DViewer url={product.previewUrl} className="w-full h-[400px] rounded-lg shadow-lg overflow-hidden border border-line-soft" />
+            ) : (
+              <img src={product.previewUrl} alt={product.title} className="w-full rounded-lg shadow-lg" />
+            )
           ) : (
             <div className="w-full h-64 bg-gray-200 rounded-lg flex items-center justify-center text-gray-500">
               Нет превью
