@@ -54,7 +54,6 @@ interface DigitalState {
   mergeFromServer: (d: { products?: DigitalProduct[]; purchases?: DigitalPurchase[] }, serverWins?: boolean) => void;
   /** полная перезапись витринного кэша published-снимком сервера (после archive/PATCH статуса) */
   replaceCatalogFromServer: (products: DigitalProduct[], ownerId?: string | null) => void;
-  cancelAutoRenew: (subscriptionId: string) => void;
 }
 
 export const useDigitalStore = create<DigitalState>()(

@@ -3,9 +3,7 @@
 import { Suspense } from "react";
 import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls, Html, Center } from "@react-three/drei";
-import { STLLoader } from "three/examples/jsm/loaders/STLLoader";
-import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader";
-import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader";
+import { STLLoader, OBJLoader, ThreeMFLoader } from "three-stdlib";
 
 type Props = { url: string; className?: string };
 
