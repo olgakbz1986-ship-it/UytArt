@@ -414,7 +414,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           </div>
         </div>
 
-        {/* тело шага */}
+        {/* тело шага: основная колонка + сводка справа */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-7 py-5" style={{ WebkitOverflowScrolling: "touch" }}>
           {errors.length > 0 && (
             <div className="mb-4 rounded-xl border border-error/40 bg-error/5 p-3 space-y-1">
@@ -422,6 +422,8 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
             </div>
           )}
 
+          <div className="flex gap-6 items-start">
+            <div className="flex-1 min-w-0">
           {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => set("type", t)} />}
 
           {step === 2 && <DigitalProductBasics d={d} set={set} />}
@@ -442,6 +444,9 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               <p className="text-[12px] text-ink-mute pt-2">После публикации файл продукта хранится в приватной зоне и выдаётся покупателям только через временную ссылку (15 минут) после подтверждения оплаты.</p>
             </div>
           )}
+            </div>
+            <DigitalWizardChecklist d={d} editing={!!editing} />
+          </div>
         </div>
 
         {/* футер навигации */}
@@ -520,6 +525,62 @@ async function makeWatermarkedDataUrl(f: File): Promise<string> {
 /* ============================================================
    Упрощённая форма загрузки новой версии (§11)
    ============================================================ */
+
+
+/* ============================================================
+   БОКОВАЯ СВОДКА-СТАТУС (Этап 3.2)
+   Чек-лист заполненности блоков цифрового товара.
+   Показывается справа на десктопе, скрыта на мобильных.
+   ============================================================ */
+function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
+  const checks = [
+    { label: "Тип выбран", ok: !!d.type },
+    { label: "Заголовок (5–100)", ok: d.title?.trim().length >= 5 && d.title?.trim().length <= 100 },
+    { label: "Описание (20–2000)", ok: d.description?.trim().length >= 20 && d.description?.trim().length <= 2000 },
+    { label: "Цена (0–1 000 000)", ok: Number(d.price) >= 0 && Number(d.price) <= 1_000_000 },
+    { label: "Файл продукта", ok: !!d.fileUrl || editing },
+    { label: "Превью (png/jpg)", ok: !!d.previewUrl },
+    { label: "Поля типа", ok: (() => {
+        if (d.type === "prompt") return !!d.systemPrompt?.trim();
+        if (d.type === "agent") { try { JSON.parse(d.agentConfig); return true; } catch { return false; } }
+        return true;
+      })() },
+  ];
+  const done = checks.filter((c) => c.ok).length;
+  const total = checks.length;
+  const percent = Math.round((done / total) * 100);
+
+  return (
+    <aside className="hidden lg:block w-[280px] shrink-0">
+      <div className="sticky top-4 bg-surface rounded-2xl shadow-card border border-line-soft p-4">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">Заполненность</p>
+        <div className="mb-3">
+          <div className="flex items-center justify-between text-[12px] mb-1">
+            <span className="font-bold text-ink">{done} из {total}</span>
+            <span className="text-ink-mute">{percent}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-line-soft overflow-hidden">
+            <div className="h-full rounded-full transition-all duration-300" style={{ width: percent + "%", background: "var(--color-accent)" }} />
+          </div>
+        </div>
+        <ul className="space-y-2">
+          {checks.map((c) => (
+            <li key={c.label} className="flex items-start gap-2 text-[12.5px]">
+              <span className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5 ${c.ok ? "bg-success-soft text-[#4d7327]" : "bg-line-soft text-ink-mute"}`}>
+                {c.ok ? "✓" : "·"}
+              </span>
+              <span className={c.ok ? "text-ink" : "text-ink-mute"}>{c.label}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[10.5px] text-ink-mute mt-3 pt-3 border-t border-line-soft">
+          Заполните все блоки, чтобы опубликовать товар.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
 export function DigitalVersionForm({ product, onDone }: { product: DigitalProduct; onDone: () => void }) {
   const addVersion = useDigitalStore((s) => s.addVersion);
   const bumpDownload = useDigitalStore((s) => s.bumpDownload);
