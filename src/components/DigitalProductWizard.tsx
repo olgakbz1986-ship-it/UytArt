@@ -175,6 +175,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     setBusy(false);
   };
 
+  const setDemoUrl = (url: string) => {
+    set("previewUrl", url.trim());
+    set("previewMode", "demo");
+    set("previewName", url.trim() ? "Демо-ссылка" : "");
+  };
+
   return (
     <>
           {showFiles && (
@@ -191,18 +197,29 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 </label>
               </div>
               <div className="rounded-2xl border border-line-soft p-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Превью (публичное, png/jpg)</p>
-                <p className="text-[12px] text-ink-mute mb-3">Видно всем в каталоге. Водяной знак Quantiform наносится автоматически.</p>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1">
+                <p className="font-bold text-[13.5px] text-ink mb-1">Превью (публичное)</p>
+                <p className="text-[12px] text-ink-mute mb-3">Картинка (png/jpg), видео (mp4/webm) или ссылка на демо. Водяной знак Quantiform наносится автоматически для картинок.</p>
+                <div className="flex items-center gap-4 flex-wrap">
+                  <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px]">
                     <span className="text-[22px]">🖼️</span>
-                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать изображение…"}</span>
-                    <input type="file" accept="image/png,image/jpeg" className="hidden"
+                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать файл (png/jpg/mp4/webm)…"}</span>
+                    <input type="file" accept="image/png,image/jpeg,video/mp4,video/webm" className="hidden"
                       onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
                   </label>
+                  <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                    <input
+                      className="field flex-1"
+                      placeholder="https://demo.example.com"
+                      value={d.previewMode === "demo" ? d.previewUrl : ""}
+                      onChange={(e) => setDemoUrl(e.target.value)}
+                    />
+                    <span className="text-[11px] text-ink-mute">демо</span>
+                  </div>
                   {d.previewUrl && (
                     d.previewMode === "video" ? (
                       <video src={d.previewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
+                    ) : d.previewMode === "demo" ? (
+                      <div className="w-16 h-16 rounded-xl border border-line-soft flex items-center justify-center text-[10px] text-ink-mute bg-cream">Демо</div>
                     ) : (
                       <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
                     )
@@ -350,7 +367,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     }
     if (step === 3) {
       if (!d.fileUrl && !editing) e.push("Загрузите файл продукта.");
-      if (!d.previewUrl) e.push("Загрузите превью (png/jpg или mp4/webm).");
+      if (!d.previewUrl) e.push("Загрузите превью (png/jpg, mp4/webm или ссылка на демо).");
     }
     if (step === 4 && d.type === "prompt") {
       if (!d.systemPrompt.trim()) e.push("Заполните системный промт (он скрыт до покупки).");
