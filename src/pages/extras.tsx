@@ -2,7 +2,6 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ShipmentsPanel } from "../components/ShipmentsPanel";
 import { ProductWizard_v2 } from "../components/ProductWizard_v2";
 import { api } from "../lib/api";
-import { DigitalProductWizard, DigitalVersionForm, DigitalAnalyticsModal } from "../components/DigitalProductWizard";
 import { useNotifyStore } from "../lib/notify";
 import { useDigitalStore } from "../lib/digital";
 import { DIGITAL_TYPE_META } from "../types/digital";
@@ -1315,7 +1314,7 @@ export function SellerDashboardPage() {
     collector: { label: "Коллекционер", accent: "#5b3fa8" },
   };
   const sellerBuyerLim = buyerLimits(sellerBuyerPlan);
-  const sellerIsPaidBuyer = sellerBuyerPlan !== "free";
+  const _sellerIsPaidBuyer = sellerBuyerPlan !== "free";
   const _nav = useNavigate();
   /* «Мои отклики» мастера: все его отклики на чужие заказы с актуальными статусами */
   const [myResponses, setMyResponses] = useState<any[] | null>(null);
@@ -1337,15 +1336,15 @@ export function SellerDashboardPage() {
   };
 
   /* Цифровые товары: мастер создания/редактирования + аналитика */
-  const [digitalWizardOpen, setDigitalWizardOpen] = useState(false);
-  const [digitalEditId, setDigitalEditId] = useState<string | null>(null);
-  const [digitalAnalyticsId, setDigitalAnalyticsId] = useState<string | null>(null);
-  const [digitalVersionOpen, setDigitalVersionOpen] = useState(false);
+  const [_digitalWizardOpen, _setDigitalWizardOpen] = useState(false);
+  const [_digitalEditId, _setDigitalEditId] = useState<string | null>(null);
+  const [_digitalAnalyticsId, _setDigitalAnalyticsId] = useState<string | null>(null);
+  const [_digitalVersionOpen, _setDigitalVersionOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardPrefill, setWizardPrefill] = useState<any>(null);
   const allDigitalProducts = useDigitalStore((s) => s.products);
   const digitalProducts = useMemo(() => allDigitalProducts.filter((p) => p.ownerId === user?.userId), [allDigitalProducts, user?.userId]);
-  const digitalPurchasesAll = useDigitalStore((s) => s.purchases);
+  const _digitalPurchasesAll = useDigitalStore((s) => s.purchases);
   const archiveDigitalProduct = useDigitalStore((s) => s.archiveProduct);
   const allOrders = useAppStore((s) => s.orders);
   const advanceStatus = useAppStore((s) => s.advanceStatus);
@@ -3796,7 +3795,7 @@ function DeliveryRequestsPanel({ shopId }: { shopId?: string }) {
       } else {
         alert("Ошибка: " + data.error);
       }
-    } catch (e) {
+    } catch {
       alert("Ошибка сети");
     }
   };
@@ -3819,7 +3818,7 @@ function DeliveryRequestsPanel({ shopId }: { shopId?: string }) {
       } else {
         alert("Ошибка: " + data.error);
       }
-    } catch (e) {
+    } catch {
       alert("Ошибка сети");
     }
   };
