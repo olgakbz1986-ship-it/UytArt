@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const storage = require("./digital-storage.cjs");
+const ALLOWED_FILE_FORMATS = require("./digital-formats.cjs");
 
 const DAY = 24 * 3600 * 1000;
 
@@ -202,10 +203,24 @@ function mount(app, { guard, softGuard, db }) {
   /* ===== загрузка приватного файла (только владелец продукта) ===== */
   app.post("/api/digital/upload", guard, async (req, res) => {
     try {
-      const { base64, filename, productId } = req.body || {};
+      const { base64, filename, productId, productType } = req.body || {};
       if (!base64 || !filename) return res.status(400).json({ error: "no_file" });
       const buf = Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
       if (buf.length > 30 * 1024 * 1024) return res.status(413).json({ error: "too_large" });
+
+      /* §9: серверная валидация формата файла по типу продукта */
+      const ext = String(filename).split(".").pop()?.toLowerCase() || "";
+      let type = productType;
+      if (!type && productId) {
+        writeSeg((s) => { const p = s.products.find((x) => x.id === productId); if (p) type = p.type; });
+      }
+      if (type && ALLOWED_FILE_FORMATS[type]) {
+        const allowed = ALLOWED_FILE_FORMATS[type];
+        if (!allowed.includes(ext)) {
+          return res.status(400).json({ error: "bad_file_format", allowed, ext });
+        }
+      }
+
       const fileUrl = storage.uploadDigitalFile(buf, String(filename));
       if (productId) { // если продукт уже создан — привязка строго владельцем
         let denied = false, found = false;
