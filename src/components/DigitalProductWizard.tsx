@@ -28,6 +28,7 @@ import { Btn, Field } from "./ui";
 import { Sparkles } from "lucide-react";
 import { Model3DViewer } from "./Model3DViewer";
 import OverlimitPackModal from "./OverlimitPackModal";
+import { useTariffStore, LimitReachedError } from "../lib/tariff";
 
 const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> = [
   { t: "site", title: "Сайт и шаблон", desc: "Готовый сайт, лендинг или шаблон с исходниками и демо." },
@@ -125,6 +126,7 @@ export function DigitalProductBasics({ d, set }: any) {
 
 export function DigitalProductFields({ d, set, editing, showFiles, showTypeFields }: any) {
   const [busy, setBusy] = useState(false);
+  const [limitWall, setLimitWall] = useState<{ title: string; limit: number; used: number; action?: string } | null>(null);
   const uploadProductFile = async (f: File) => {
     const ext = (f.name.split(".").pop() || "").toLowerCase();
     const allowed = d.type ? ALLOWED_FILE_FORMATS[d.type as DigitalProductType] : [];
@@ -592,10 +594,8 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
         <OverlimitPackModal
           open={!!limitWall}
           onClose={() => setLimitWall(null)}
-          title={limitWall.title}
-          limit={limitWall.limit}
-          used={limitWall.used}
-          action={limitWall.action}
+          action={(limitWall.action || "ai_card_gen") as any}
+          reason={limitWall.title}
         />
       )}
     </div>
