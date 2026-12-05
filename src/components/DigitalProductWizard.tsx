@@ -38,6 +38,7 @@ export const emptyDraft = () => ({
   type: "" as DigitalProductType | "",
   title: "", description: "", price: "", licenseType: "personal" as LicenseType, version: "1.0",
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
+  aiCover: "", aiBullets: [] as string[],
   /* site */ techStack: "", demoUrl: "", includesSourceCode: false,
   /* prompt */ systemPrompt: "", exampleInputs: [""], exampleOutputs: [""], targetAI: "gpt4" as TargetAIModel,
   /* skill */ skillFormat: "json" as SkillFormat, compatibleAgents: "", documentation: "",
@@ -57,6 +58,7 @@ export function buildDigitalPayload(d: any) {
       type: d.type as DigitalProductType, title: d.title.trim(), description: d.description.trim(),
       price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
       fileUrl: d.fileUrl, previewUrl: d.previewUrl, testDriveLimit: Number(d.testDriveLimit) || 2,
+      aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
     };
     if (d.type === "site") Object.assign(base, { techStack: splitList(d.techStack), demoUrl: d.demoUrl.trim() || undefined, includesSourceCode: d.includesSourceCode });
     if (d.type === "prompt") Object.assign(base, { systemPrompt: d.systemPrompt, exampleInputs: d.exampleInputs.filter(Boolean), exampleOutputs: d.exampleOutputs.filter(Boolean), targetAI: d.targetAI });
