@@ -174,12 +174,20 @@ export interface ProductVersion {
 /* ---------- цветовые акценты типов (ТЗ §14, Gumroad/PromptBase style) ---------- */
 
 export const DIGITAL_TYPE_META: Record<DigitalProductType, { label: string; accentClass: string; icon: string }> = {
-  prompt:       { label: "Промт",      accentClass: "bg-violet-500/15 text-violet-600 dark:text-violet-400", icon: "💬" },
-  agent:        { label: "ИИ-агент",   accentClass: "bg-blue-500/15 text-blue-600 dark:text-blue-400",       icon: "🤖" },
-  site:         { label: "Сайт/шаблон",accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", icon: "🌐" },
-  skill:        { label: "Скилл",      accentClass: "bg-orange-500/15 text-orange-600 dark:text-orange-400", icon: "⚙️" },
-  subscription: { label: "Подписка",   accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",    icon: "🎫" },
-  "3d_model":   { label: "3D-модель",  accentClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400",      icon: "🧊" },};
+  site:         { label: "Сайт/шаблон",         accentClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", icon: "🌐" },
+  prompt:       { label: "Промт",               accentClass: "bg-violet-500/15 text-violet-600 dark:text-violet-400",     icon: "💬" },
+  skill:        { label: "Скилл",               accentClass: "bg-orange-500/15 text-orange-600 dark:text-orange-400",     icon: "⚙️" },
+  agent:        { label: "ИИ-агент",            accentClass: "bg-blue-500/15 text-blue-600 dark:text-blue-400",           icon: "🤖" },
+  subscription: { label: "Подписка",            accentClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",        icon: "🎫" },
+  "3d_model":   { label: "3D-модель",           accentClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400",          icon: "🧊" },
+  software:     { label: "Программа/код",       accentClass: "bg-slate-500/15 text-slate-600 dark:text-slate-400",       icon: "💻" },
+  game:         { label: "Игра/приложение",     accentClass: "bg-pink-500/15 text-pink-600 dark:text-pink-400",          icon: "🎮" },
+  graphics:     { label: "Графика/дизайн",      accentClass: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400", icon: "🎨" },
+  music:        { label: "Музыка/звук",         accentClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400",          icon: "🎵" },
+  book:         { label: "Книга/аудиокнига",    accentClass: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",    icon: "📚" },
+  course:       { label: "Курс/знания",         accentClass: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",          icon: "🎓" },
+  ecosystem:    { label: "Экосистема/автоматизация", accentClass: "bg-lime-500/15 text-lime-600 dark:text-lime-400",     icon: "🔗" },
+};
 
 
 /* ============================================================
@@ -334,9 +342,8 @@ export function getTypeFromCategory(categorySlug: string): DigitalProductType | 
  * Обратное отображение: тип → список категорий.
  */
 export function getCategoriesByType(type: DigitalProductType): string[] {
-  return Object.entries(digitalFormatByCategory)
-    .filter(([, desc]) => desc.type === type)
-    .map(([slug]) => slug);
+  return Object.keys(digitalFormatByCategory)
+    .filter((slug) => digitalFormatByCategory[slug].type === type);
 }
 
 export const LICENSE_LABELS: Record<LicenseType, string> = {
