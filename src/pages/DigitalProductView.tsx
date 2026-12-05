@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Model3DViewer } from "../components/Model3DViewer";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../lib/store";
-import type { DigitalProduct, PromptProduct, AgentProduct } from "../types/digital";
+import type { DigitalProduct } from "../types/digital";
 import { Btn } from "../components/ui";
+import { ProductViewCore } from "../components/ProductViewCore";
 
 export function DigitalProductView() {
   const { id } = useParams<{ id: string }>();
@@ -81,7 +81,6 @@ export function DigitalProductView() {
     setTestDriveLoading(false);
   };
 
-  /* Автофокус на секции тест-драйва при переходе с карточки каталога (?section=test-drive) */
   useEffect(() => {
     if (!loading && product && searchParams.get("section") === "test-drive" && testDriveRef.current) {
       testDriveRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -89,6 +88,7 @@ export function DigitalProductView() {
       if (ta) setTimeout(() => ta.focus(), 350);
     }
   }, [loading, product, searchParams]);
+
   if (loading) return <div className="max-w-[1280px] mx-auto px-4 py-16">Загрузка...</div>;
   if (!product) return <div className="max-w-[1280px] mx-auto px-4 py-16">Товар не найден</div>;
 
@@ -96,112 +96,56 @@ export function DigitalProductView() {
   const isAgent = product.type === "agent";
   const showTestDrive = (isPrompt || isAgent) && !purchased;
 
-
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
       <Link to="/catalog" className="text-accent-deep hover:text-accent mb-4 inline-block font-semibold transition-colors">← Назад в каталог</Link>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Левая колонка: превью */}
-        <div>
-          {product.previewUrl ? (
-            product.type === "3d_model" && (product as any).previewMode === "3d" ? (
-              <Model3DViewer url={product.previewUrl} className="w-full h-[400px] rounded-lg shadow-lg overflow-hidden border border-line-soft" />
-            ) : (
-              <img src={product.previewUrl} alt={product.title} className="w-full rounded-lg shadow-lg" />
-            )
-          ) : (
-            <div className="w-full h-64 bg-cream border border-line-soft rounded-lg flex items-center justify-center text-ink-mute">
-              Нет превью
+
+      <ProductViewCore
+        name={product.title}
+        price={product.price}
+        media={product.previewUrl ? [{ type: "image" as const, url: product.previewUrl }] : []}
+        description={product.description}
+        categoryName={product.type}
+        kind="digital"
+        digitalMeta={{
+          previewUrl: product.previewUrl,
+          previewMode: (product as any).previewMode,
+          testDriveLimit: product.testDriveLimit,
+          version: product.version,
+          licenseType: product.licenseType,
+        }}
+        interactive={true}
+        purchased={purchased}
+        onPurchase={handlePurchase}
+        onDownload={() => window.open(`/api/digital/${id}/download`, "_blank")}
+        onTestDrive={() => {
+          testDriveRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          const ta = testDriveRef.current?.querySelector("textarea");
+          if (ta) setTimeout(() => ta.focus(), 350);
+        }}
+      />
+
+      {showTestDrive && (
+        <div ref={testDriveRef} className="mt-6 p-4 bg-accent-soft border border-accent/30 rounded-lg max-w-[600px]">
+          <h3 className="font-bold mb-2">Тест-драйв (бесплатно, {product.testDriveLimit} попытки)</h3>
+          <textarea
+            value={testDriveInput}
+            onChange={(e) => setTestDriveInput(e.target.value)}
+            placeholder="Введите запрос для теста..."
+            className="w-full p-2 border rounded mb-2"
+            rows={3}
+          />
+          <Btn variant="outline" onClick={handleTestDrive} disabled={testDriveLoading}>
+            {testDriveLoading ? "Выполняется..." : "Запустить тест"}
+          </Btn>
+          {testDriveResult && (
+            <div className="mt-2 p-2 bg-white rounded border">
+              <strong>Результат:</strong>
+              <pre className="whitespace-pre-wrap text-sm">{testDriveResult}</pre>
             </div>
           )}
         </div>
-
-        {/* Правая колонка: информация */}
-        <div>
-          <h1 className="text-3xl font-bold mb-2">{product.title}</h1>
-          <div className="text-2xl font-bold text-accent-deep mb-4">{product.price} ₽</div>
-          
-          <div className="mb-4">
-            <span className="inline-block bg-accent-soft text-accent-deep px-3 py-1 rounded-full text-sm font-medium">
-              {product.type === "site" && "Сайт / шаблон"}
-              {product.type === "prompt" && "Промт"}
-              {product.type === "skill" && "Скилл для ИИ"}
-              {product.type === "agent" && "ИИ-агент"}
-              {product.type === "subscription" && "Подписка"}
-            </span>
-            <span className="ml-2 text-sm text-ink-mute">Версия {product.version}</span>
-          </div>
-
-          <p className="text-ink-soft mb-6 whitespace-pre-line">{product.description}</p>
-
-          {/* Специфичные поля по типу */}
-          {product.type === "site" && (
-            <div className="mb-4">
-              <strong>Технологии:</strong> {(product as any).techStack?.join(", ")}
-              {(product as any).demoUrl && (
-                <div><a href={(product as any).demoUrl} target="_blank" rel="noreferrer" className="text-accent-deep hover:text-accent font-semibold transition-colors">Демо</a></div>
-              )}
-            </div>
-          )}
-
-          {product.type === "prompt" && (
-            <div className="mb-4">
-              <strong>Целевая ИИ-модель:</strong> {(product as PromptProduct).targetAI}
-            </div>
-          )}
-
-          {product.type === "agent" && (
-            <div className="mb-4">
-              <strong>Провайдер:</strong> {(product as AgentProduct).modelProvider}
-              <div><strong>Лимит токенов/мес:</strong> {(product as AgentProduct).monthlyTokenLimit}</div>
-            </div>
-          )}
-
-          {/* Кнопки действий */}
-          <div className="space-y-3">
-            {showTestDrive && (product.testDriveLimit || 0) > 0 && (
-              <Btn variant="outline" className="w-full" onClick={() => {
-                testDriveRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                const ta = testDriveRef.current?.querySelector("textarea");
-                if (ta) setTimeout(() => ta.focus(), 350);
-              }}>Тест-драйв бесплатно</Btn>
-            )}
-            {purchased ? (
-              <Btn variant="primary" onClick={() => window.open(`/api/digital/${id}/download`, "_blank")}>
-                Скачать / Открыть доступ
-              </Btn>
-            ) : (
-              <Btn variant="primary" onClick={handlePurchase}>
-                Купить за {product.price} ₽
-              </Btn>
-            )}
-          </div>
-
-          {/* Блок тест-драйва */}
-          {showTestDrive && (
-            <div ref={testDriveRef} className="mt-6 p-4 bg-accent-soft border border-accent/30 rounded-lg">
-              <h3 className="font-bold mb-2">Тест-драйв (бесплатно, {product.testDriveLimit} попытки)</h3>
-              <textarea
-                value={testDriveInput}
-                onChange={(e) => setTestDriveInput(e.target.value)}
-                placeholder="Введите запрос для теста..."
-                className="w-full p-2 border rounded mb-2"
-                rows={3}
-              />
-              <Btn variant="outline" onClick={handleTestDrive} disabled={testDriveLoading}>
-                {testDriveLoading ? "Выполняется..." : "Запустить тест"}
-              </Btn>
-              {testDriveResult && (
-                <div className="mt-2 p-2 bg-white rounded border">
-                  <strong>Результат:</strong>
-                  <pre className="whitespace-pre-wrap text-sm">{testDriveResult}</pre>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
