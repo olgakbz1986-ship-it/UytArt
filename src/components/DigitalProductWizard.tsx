@@ -25,6 +25,7 @@ import type {
 } from "../types/digital";
 import { DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS } from "../types/digital";
 import { Btn, Field } from "./ui";
+import { Sparkles } from "lucide-react";
 
 const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> = [
   { t: "site", title: "Сайт и шаблон", desc: "Готовый сайт, лендинг или шаблон с исходниками и демо." },
@@ -373,6 +374,19 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     onClose(resultId);
   };
 
+  const generateAICard = () => {
+    const baseBullets = [
+      `✅ ${d.title || "Цифровой товар"} — готовое решение для ваших задач`,
+      `⚡ Мгновенная доставка: файл приходит сразу после оплаты`,
+      `📦 В комплекте: ${d.fileName || "исходный файл"} + инструкция`,
+      `🎯 Лицензия: ${LICENSE_LABELS[d.licenseType]}`,
+      `💰 Цена: ${Number(d.price || 0).toLocaleString("ru-RU")} ₽`,
+    ];
+    const shuffled = baseBullets.sort(() => Math.random() - 0.5).slice(0, 4);
+    set("aiBullets", shuffled);
+    set("aiCover", d.previewUrl || "");
+  };
+
   const publish = async () => {
     setBusy(true);
     const base = buildDigitalPayload(d);
@@ -434,6 +448,24 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           {step === 4 && <DigitalProductFields d={d} set={set} editing={editing} showFiles={false} showTypeFields />}
           {step === 5 && (
             <div className="max-w-[560px] space-y-3">
+              <div className="mb-4 p-4 rounded-xl border border-accent/30 bg-accent/5">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[13px] font-bold text-ink flex items-center gap-1.5">
+                    <Sparkles size={14} className="text-accent" /> ИИ-карточка
+                  </p>
+                  <Btn size="sm" onClick={generateAICard}>
+                    {d.aiBullets.length > 0 ? "Ещё вариант" : "Сгенерировать"}
+                  </Btn>
+                </div>
+                {d.aiBullets.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {d.aiBullets.map((b, i) => <p key={i} className="text-[12px] text-ink-soft">{b}</p>)}
+                  </div>
+                ) : (
+                  <p className="text-[12px] text-ink-mute">Нажмите «Сгенерировать», чтобы ИИ собрал карточку с обложкой и тезисами.</p>
+                )}
+              </div>
+
               <SummaryRow l="Тип" v={d.type ? `${DIGITAL_TYPE_META[d.type as DigitalProductType].icon} ${DIGITAL_TYPE_META[d.type as DigitalProductType].label}` : "—"} />
               <SummaryRow l="Заголовок" v={d.title} />
               <SummaryRow l="Описание" v={d.description.slice(0, 160) + (d.description.length > 160 ? "…" : "")} />
@@ -444,6 +476,25 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               <SummaryRow l="Превью" v={d.previewName || (editing ? "текущее" : "не загружено")} />
               {(d.type === "prompt" || d.type === "agent") && <SummaryRow l="Тест-драйвов бесплатно" v={String(d.testDriveLimit)} />}
               <p className="text-[12px] text-ink-mute pt-2">После публикации файл продукта хранится в приватной зоне и выдаётся покупателям только через временную ссылку (15 минут) после подтверждения оплаты.</p>
+
+              {/* Живой предпросмотр карточки (Этап 3.3b) */}
+              <div className="mt-4 p-4 rounded-xl border border-line-soft bg-surface">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">Предпросмотр карточки</p>
+                <div className="flex gap-3">
+                  {(d.aiCover || d.previewUrl) && (
+                    <img src={d.aiCover || d.previewUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />
+                  )}
+                  <div className="flex-1">
+                    <p className="font-bold text-[14px] text-ink">{d.title || "Без названия"}</p>
+                    <p className="text-[12px] text-ink-mute">{Number(d.price || 0).toLocaleString("ru-RU")} ₽</p>
+                    {d.aiBullets.length > 0 && (
+                      <ul className="mt-1 space-y-0.5">
+                        {d.aiBullets.slice(0, 3).map((b, i) => <li key={i} className="text-[11px] text-ink-soft">{b}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
             </div>
