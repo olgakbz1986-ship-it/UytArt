@@ -69,7 +69,7 @@ export function buildDigitalPayload(d: any) {
     if (d.type === "prompt") Object.assign(base, { systemPrompt: d.systemPrompt, exampleInputs: d.exampleInputs.filter(Boolean), exampleOutputs: d.exampleOutputs.filter(Boolean), targetAI: d.targetAI });
     if (d.type === "skill") Object.assign(base, { skillFormat: d.skillFormat, compatibleAgents: splitList(d.compatibleAgents), documentation: d.documentation });
     if (d.type === "agent") Object.assign(base, { agentConfig: safeJson(d.agentConfig), modelProvider: d.modelProvider, requiresHosting: d.requiresHosting, monthlyTokenLimit: Number(d.monthlyTokenLimit) || 0 });
-    if (d.type === "subscription") Object.assign(base, { billingCycle: d.billingCycle, includedProducts: splitList(d.includedProducts), tier: d.tier, features: d.features.split("\n").map((x) => x.trim()).filter(Boolean) });
+    if (d.type === "subscription") Object.assign(base, { billingCycle: d.billingCycle, includedProducts: splitList(d.includedProducts), tier: d.tier, features: d.features.split("\n").map((x: string) => x.trim()).filter(Boolean) });
   return base;
 }
 
