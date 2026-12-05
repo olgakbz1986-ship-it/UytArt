@@ -144,8 +144,18 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
   const uploadPreview = async (f: File) => {
     const isImage = /image\/(png|jpeg)/.test(f.type);
     const isVideo = /video\/(mp4|webm)/.test(f.type);
-    if (!isImage && !isVideo) { alert("Превью: только png/jpg или mp4/webm"); return; }
+    const is3D = d.type === "3d_model" && /\.(stl|3mf|obj)$/i.test(f.name);
+    if (!isImage && !isVideo && !is3D) { alert("Превью: png/jpg, mp4/webm или 3D (stl/3mf/obj)"); return; }
     setBusy(true);
+    if (is3D) {
+      // 3D-файл: сохраняем как blob URL (просмотр — Этап 5)
+      const url = URL.createObjectURL(f);
+      set("previewUrl", url);
+      set("previewMode", "3d");
+      set("previewName", f.name);
+      setBusy(false);
+      return;
+    }
     try {
       const buf = await f.arrayBuffer();
       const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
@@ -220,6 +230,8 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                       <video src={d.previewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
                     ) : d.previewMode === "demo" ? (
                       <div className="w-16 h-16 rounded-xl border border-line-soft flex items-center justify-center text-[10px] text-ink-mute bg-cream">Демо</div>
+                    ) : d.previewMode === "3d" ? (
+                      <div className="w-16 h-16 rounded-xl border border-line-soft flex items-center justify-center text-[10px] text-ink-mute bg-teal-50">3D</div>
                     ) : (
                       <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
                     )
@@ -367,7 +379,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     }
     if (step === 3) {
       if (!d.fileUrl && !editing) e.push("Загрузите файл продукта.");
-      if (!d.previewUrl) e.push("Загрузите превью (png/jpg, mp4/webm или ссылка на демо).");
+      if (!d.previewUrl) e.push("Загрузите превью (png/jpg, mp4/webm, 3D-файл или ссылка на демо).");
     }
     if (step === 4 && d.type === "prompt") {
       if (!d.systemPrompt.trim()) e.push("Заполните системный промт (он скрыт до покупки).");
