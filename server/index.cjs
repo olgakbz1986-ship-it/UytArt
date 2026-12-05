@@ -514,6 +514,48 @@ app.post("/api/auth/logout", async (req, res) => {
   res.clearCookie(REF_COOKIE, cookieOpts(0, "/"));
   res.json({ ok: true });
 });
+/* ===== ВОССТАНОВЛЕНИЕ ПАРОЛЯ v2 (шаг подтверждения по 6-значному коду) ===== */
+/* Архитектура повторяет OTP-поток: email → код подтверждения → новый пароль.
+   Dev-режим: код печатается в консоль сервера (SMTP не настроен). Одноразовый,
+   действует 30 минут, хранится в записи пользователя (reset_code / reset_expires). */
+const RESET_TTL = 30 * 60 * 1000; // 30 минут
+
+app.post("/api/auth/forgot", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: "bad_email" });
+    const u = await db.byEmail(email);
+    if (u && u.password_hash && !db.mode.startsWith("postgres")) {
+      const code = String(crypto.randomInt(100000, 1000000));
+      await db.update(u.id, { reset_code: code, reset_expires: Date.now() + RESET_TTL });
+      console.log("\n[FORGOT] Запрошено восстановление пароля для " + email);
+      console.log("[FORGOT] Код подтверждения (действует 30 минут): " + code + "\n");
+      log.security("password_reset_requested", { ip: req.ip, userId: u.id });
+    }
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "server" }); }
+});
+
+app.post("/api/auth/reset", async (req, res) => {
+  try {
+    const code = String(req.body.code || "").trim();
+    const password = String(req.body.password || "");
+    if (password.length < 8) return res.status(400).json({ error: "short_password" });
+    if (db.mode.startsWith("postgres")) return res.status(501).json({ error: "dev_only" });
+    const FILE = path.resolve(__dirname, "dev-db.json");
+    const d = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")) : {};
+    if (!Array.isArray(d.users)) d.users = [];
+    const u = d.users.find((x) => x.reset_code === code && Number(x.reset_expires) > Date.now());
+    if (!u) return res.status(400).json({ error: "bad_code" });
+    u.password_hash = await bcrypt.hash(password, 10);
+    u.reset_code = null;
+    u.reset_expires = null;
+    fs.writeFileSync(FILE, JSON.stringify(d, null, 2));
+    log.security("password_reset_success", { ip: req.ip, userId: u.id });
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "server" }); }
+});
+
 /* Разведочный GET: отсутствие сессии — нормальный ответ «гость», не ошибка.
      Токен присутствует, но невалиден/истёк — 401 сохраняется: сигнал к ротации. */
 function softGate(req, res, next) {

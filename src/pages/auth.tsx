@@ -45,6 +45,14 @@ export function AuthPage() {
   const [adminEmail, setAdminEmail] = useState("");
   const [adminCode, setAdminCode] = useState("");
   const [adminHint, setAdminHint] = useState("");
+  const [fgOpen, setFgOpen] = useState(false);
+  const [fgEmail, setFgEmail] = useState("");
+  const [fgCode, setFgCode] = useState("");
+  const [fgStep, setFgStep] = useState<"email" | "code">("email");
+  const [fgNew, setFgNew] = useState("");
+  const [fgMsg, setFgMsg] = useState("");
+  const [fgBusy, setFgBusy] = useState(false);
+
 
   const startAdminOtp = async (): Promise<boolean> => {
     const email = emailForm.email.trim().toLowerCase();
@@ -145,7 +153,37 @@ export function AuthPage() {
     nav(r.role === "seller" ? "/seller/dashboard" : "/profile");
   };
 
-  const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклассика", "Бохо", "Минимализм", "Прованс", "Эко"];
+    /* ВОССТАНОВЛЕНИЕ ПАРОЛЯ: работает поверх маршрутов /api/auth/forgot и /api/auth/reset.
+     Код в dev-режиме печатается в консоли сервера. Существующие флоу не изменены. */
+  const fgRequest = async () => {
+    if (!fgEmail.includes("@")) { setFgMsg("Проверьте email"); return; }
+    setFgBusy(true); setFgMsg("");
+    try {
+      const r = await fetch("/api/auth/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: fgEmail.trim().toLowerCase() }) });
+      const j = await r.json().catch(() => ({ ok: false, error: "server" }));
+      setFgBusy(false);
+      if (!r.ok || !j.ok) { setFgMsg(j.error === "bad_email" ? "Проверьте email" : "Ошибка, попробуйте ещё раз"); return; }
+      setFgStep("code");
+      setFgMsg("Код подтверждения напечатан в консоли сервера — введите 6 цифр ниже.");
+    } catch { setFgBusy(false); setFgMsg("Сервер недоступен. Проверьте, что сервер запущен."); }
+  };
+
+  const fgSubmit = async () => {
+    if (fgCode.replace(/\D/g, "").length !== 6) { setFgMsg("Введите 6-значный код из консоли сервера"); return; }
+    if (fgNew.length < 8) { setFgMsg("Пароль должен быть не короче 8 символов"); return; }
+    setFgBusy(true); setFgMsg("");
+    try {
+      const r = await fetch("/api/auth/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: fgCode.replace(/\D/g, ""), password: fgNew }) });
+      const j = await r.json().catch(() => ({ ok: false, error: "server" }));
+      setFgBusy(false);
+      if (!r.ok || !j.ok) { setFgMsg(j.error === "bad_code" ? "Код неверен или истёк — запросите новый" : j.error === "short_password" ? "Пароль должен быть не короче 8 символов" : "Ошибка, попробуйте ещё раз"); return; }
+      setFgMsg("Пароль изменён — введите его в форму выше и войдите.");
+      setFgCode("");
+      setFgStep("email");
+    } catch { setFgBusy(false); setFgMsg("Сервер недоступен. Проверьте, что сервер запущен."); }
+  };
+
+const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклассика", "Бохо", "Минимализм", "Прованс", "Эко"];
 
   /* Реестр согласий (Пункт А): версии фиксируются из LEGAL_VERSIONS на момент
      регистрации, метка времени — текущая. age_consent хранит в поле version
@@ -252,6 +290,37 @@ export function AuthPage() {
               </Field>
               {error && <p className="text-[13px] font-semibold text-error fade-up">{error}</p>}
               <Btn size="lg" className="w-full" disabled={busy} onClick={emailLogin}>{busy ? "Входим…" : "Войти"}</Btn>
+              {!fgOpen ? (
+                <button onClick={() => { setFgOpen(true); setError(""); }} className="block mx-auto text-[12.5px] font-semibold text-ink-mute hover:text-ink cursor-pointer mt-1">Забыли пароль?</button>
+              ) : (
+                <div className="mt-5 space-y-4 fade-up">
+                  <p className="text-[13.5px] font-bold text-ink">Восстановление пароля</p>
+                  <Field label="Email" required>
+                    <input className="field" type="email" value={fgEmail} onChange={(e) => setFgEmail(e.target.value)} placeholder="anna@mail.ru" />
+                  </Field>
+                  {fgStep === "code" && (
+                    <Field label="Код подтверждения" required hint="6 цифр из консоли сервера — действует 30 минут">
+                      <input className="field tracking-[6px] text-center font-bold text-[20px]" value={fgCode} onChange={(e) => setFgCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••" inputMode="numeric" autoComplete="one-time-code" />
+                    </Field>
+                  )}
+                  {fgStep === "code" && (
+                    <Field label="Новый пароль" required hint="Минимум 8 символов">
+                      <PasswordInput autoComplete="new-password" value={fgNew} onChange={(e) => setFgNew(e.target.value)} placeholder="••••••••" />
+                    </Field>
+                  )}
+                  {fgMsg && <p className="text-[13px] font-semibold text-ink-soft fade-up">{fgMsg}</p>}
+                  {fgStep === "email" ? (
+                    <Btn size="lg" className="w-full" disabled={fgBusy} onClick={fgRequest}>{fgBusy ? "Отправляем…" : "Получить код подтверждения"}</Btn>
+                  ) : (
+                    <Btn size="lg" className="w-full" disabled={fgBusy || fgCode.length !== 6} onClick={fgSubmit}>{fgBusy ? "Сохраняем…" : "Сменить пароль"}</Btn>
+                  )}
+                  {fgStep === "code" && (
+                    <button onClick={() => { setFgStep("email"); setFgCode(""); setFgMsg(""); }} className="block mx-auto text-[12.5px] font-semibold text-ink-mute hover:text-ink cursor-pointer">Изменить email и получить код заново</button>
+                  )}
+                  <button onClick={() => { setFgOpen(false); setFgMsg(""); setFgStep("email"); }} className="block mx-auto text-[12.5px] font-semibold text-ink-mute hover:text-ink cursor-pointer">Вернуться ко входу</button>
+                </div>
+              )}
+
             </div>
           )}
 
