@@ -26,6 +26,7 @@ import type {
 import { DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS } from "../types/digital";
 import { Btn, Field } from "./ui";
 import { Sparkles } from "lucide-react";
+import { Model3DViewer } from "./Model3DViewer";
 
 const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> = [
   { t: "site", title: "Сайт и шаблон", desc: "Готовый сайт, лендинг или шаблон с исходниками и демо." },
@@ -545,6 +546,14 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
                   </div>
                 </div>
               </div>
+
+              {/* 3D-просмотрщик для 3d_model (Этап 5b) */}
+              {d.type === "3d_model" && d.previewMode === "3d" && d.previewUrl && (
+                <div className="mt-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">3D-просмотр</p>
+                  <Model3DViewer url={d.previewUrl} className="w-full h-[300px] rounded-2xl overflow-hidden border border-line-soft" />
+                </div>
+              )}
             </div>
           )}
             </div>
