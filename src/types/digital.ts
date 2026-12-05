@@ -22,7 +22,7 @@ export type DigitalProductType =
   | "course"        // Курсы и знания
   | "ecosystem";    // Экосистемы и автоматизации
 export type LicenseType = "personal" | "commercial" | "resell";
-export type DigitalProductStatus = "published" | "archived";
+export type DigitalProductStatus = "published" | "archived" | "draft";
 
 export interface DigitalStats {
   downloads: number;

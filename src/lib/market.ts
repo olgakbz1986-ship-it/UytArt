@@ -217,6 +217,7 @@ function effectiveDeliveryZone(item: any): DeliveryZone | undefined {
 function isPubliclyVisibleItem(item: any): boolean {
   if (!item || item.archived) return false;
   if ((item as any).isDraft) return false;
+  if ((item as any).status === "draft") return false;
   const hasMedia =
     (Array.isArray(item.media) && item.media.length > 0) ||
     !!item.preview ||

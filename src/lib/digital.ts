@@ -74,7 +74,7 @@ export const useDigitalStore = create<DigitalState>()(
           id: uid("dp"),
           ownerId: session.userId,
           stats: { downloads: 0, revenue: 0, rating: 0, salesCount: 0 },
-          status: input.status || "published",
+          status: input.status || "draft",  // по умолчанию черновик, как в физическом мастере
           createdAt: nowIso(),
           updatedAt: nowIso(),
         } as DigitalProduct;
