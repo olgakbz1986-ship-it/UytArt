@@ -27,6 +27,7 @@ import { DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS } from "../type
 import { Btn, Field } from "./ui";
 import { Sparkles } from "lucide-react";
 import { Model3DViewer } from "./Model3DViewer";
+import OverlimitPackModal from "./OverlimitPackModal";
 
 const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> = [
   { t: "site", title: "Сайт и шаблон", desc: "Готовый сайт, лендинг или шаблон с исходниками и демо." },
@@ -574,6 +575,16 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           {step === 5 && <Btn variant="primary" onClick={publish} disabled={busy}>{busy ? "Публикация…" : "Опубликовать"}</Btn>}
         </div>
       </div>
+      {limitWall && (
+        <OverlimitPackModal
+          open={!!limitWall}
+          onClose={() => setLimitWall(null)}
+          title={limitWall.title}
+          limit={limitWall.limit}
+          used={limitWall.used}
+          action={limitWall.action}
+        />
+      )}
     </div>
   );
 }
