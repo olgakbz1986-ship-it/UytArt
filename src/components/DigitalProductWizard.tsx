@@ -126,7 +126,6 @@ export function DigitalProductBasics({ d, set }: any) {
 
 export function DigitalProductFields({ d, set, editing, showFiles, showTypeFields }: any) {
   const [busy, setBusy] = useState(false);
-  const [limitWall, setLimitWall] = useState<{ title: string; limit: number; used: number; action?: string } | null>(null);
   const uploadProductFile = async (f: File) => {
     const ext = (f.name.split(".").pop() || "").toLowerCase();
     const allowed = d.type ? ALLOWED_FILE_FORMATS[d.type as DigitalProductType] : [];
