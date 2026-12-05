@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { Sparkles, Check, ArrowLeft, ArrowRight, Upload } from "lucide-react";
 import { useSellerAccount, useSellerReg, type DeliveryZone } from "../lib/seller";
 import { CATEGORIES } from "../data/seed";
@@ -307,12 +308,20 @@ export function ProductWizard_v2({ open, onClose, editId, initialData }: Props) 
     {isDigitalCategory && (
       <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm font-medium flex items-start gap-2">
         <span className="shrink-0 flex-none">⚠️</span>
-        <div>
+        <div className="flex-1">
           <strong>Это цифровой товар.</strong> Файлы (STL, OBJ, 3MF, код, промты и др.) нельзя загрузить в этом редакторе.
           <br />
           <span className="text-amber-700">
             Перейдите во вкладку «Цифровые товары» в меню слева и нажмите «Создать цифровой товар», чтобы использовать специальный мастер с загрузкой файлов.
           </span>
+          <div className="mt-2">
+            <Link
+              to="/seller/product/new"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-[10px] bg-dark text-cream text-[12.5px] font-bold hover:bg-dark-deep transition-colors"
+            >
+              Создать цифровой товар <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
       </div>
     )}
@@ -422,13 +431,6 @@ export function ProductWizard_v2({ open, onClose, editId, initialData }: Props) 
                   <div>
                     <span className="text-[13px] font-bold text-ink">Доставка по РФ (СДЭК / Почта)</span>
                     <p className="text-[11px] text-ink-soft">Отправка транспортными компаниями в любой регион</p>
-                  </div>
-                </label>
-                <label className="flex items-center gap-3 p-3 rounded-lg border border-line-soft hover:bg-surface-soft cursor-pointer">
-                  <input type="checkbox" checked={draft.instant} onChange={(e) => setDraft({...draft, instant: e.target.checked})} className="w-4 h-4 accent-dark" />
-                  <div>
-                    <span className="text-[13px] font-bold text-ink"> Мгновенная цифровая доставка</span>
-                    <p className="text-[11px] text-ink-soft">Для цифровых товаров: файл приходит сразу после оплаты</p>
                   </div>
                 </label>
               </div>
