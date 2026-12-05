@@ -7,7 +7,20 @@
    публичным превью (previewUrl), ценой, лицензией и версией.
    ============================================================ */
 
-export type DigitalProductType = "site" | "prompt" | "skill" | "agent" | "subscription" | "3d_model";
+export type DigitalProductType =
+  | "site"          // Сайты и шаблоны
+  | "prompt"        // Промты и промт-наборы
+  | "skill"         // ИИ-скиллы
+  | "agent"         // ИИ-агенты
+  | "subscription"  // Подписки и доступы
+  | "3d_model"      // 3D-модели и файлы печати
+  | "software"      // Программы и код
+  | "game"          // Игры и приложения
+  | "graphics"      // Графика и дизайн
+  | "music"         // Музыка и звук
+  | "book"          // Цифровые книги и аудиокниги
+  | "course"        // Курсы и знания
+  | "ecosystem";    // Экосистемы и автоматизации
 export type LicenseType = "personal" | "commercial" | "resell";
 export type DigitalProductStatus = "published" | "archived";
 
@@ -217,7 +230,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "image",
   },
   software: {
-    type: "site", // используем site как универсальный для кода
+    type: "software",
     label: "Программа / код",
     requiredFields: ["techStack"],
     allowedExtensions: ["zip", "exe", "msi", "dmg", "appimage", "py", "js", "ts"],
@@ -227,7 +240,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "image",
   },
   games_apps: {
-    type: "site",
+    type: "game",
     label: "Игра / приложение",
     requiredFields: ["techStack"],
     allowedExtensions: ["zip", "apk", "exe", "dmg", "itch"],
@@ -247,7 +260,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "image",
   },
   graphics: {
-    type: "site",
+    type: "graphics",
     label: "Графика / дизайн",
     requiredFields: [],
     allowedExtensions: ["svg", "ai", "psd", "png", "jpg", "pdf"],
@@ -257,7 +270,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "image",
   },
   music_sound: {
-    type: "site",
+    type: "music",
     label: "Музыка / звук",
     requiredFields: [],
     allowedExtensions: ["mp3", "wav", "flac", "ogg", "aac"],
@@ -267,7 +280,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "video",
   },
   digital_books: {
-    type: "site",
+    type: "book",
     label: "Книга / аудиокнига",
     requiredFields: [],
     allowedExtensions: ["epub", "pdf", "mobi", "azw3", "mp3"],
@@ -277,7 +290,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "image",
   },
   courses: {
-    type: "subscription",
+    type: "course",
     label: "Курс / знания",
     requiredFields: [],
     allowedExtensions: ["zip", "mp4", "pdf", "html"],
@@ -287,7 +300,7 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
     previewMode: "video",
   },
   ecosystems: {
-    type: "agent",
+    type: "ecosystem",
     label: "Экосистема / автоматизация",
     requiredFields: ["agentConfig"],
     allowedExtensions: ["json", "yaml", "zip"],
@@ -308,6 +321,24 @@ export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = 
   },
 };
 
+/**
+ * Единая точка правды: категория → тип цифрового товара.
+ * Возвращает null, если категории нет в таблице (для валидации).
+ */
+export function getTypeFromCategory(categorySlug: string): DigitalProductType | null {
+  const desc = digitalFormatByCategory[categorySlug];
+  return desc ? desc.type : null;
+}
+
+/**
+ * Обратное отображение: тип → список категорий.
+ */
+export function getCategoriesByType(type: DigitalProductType): string[] {
+  return Object.entries(digitalFormatByCategory)
+    .filter(([, desc]) => desc.type === type)
+    .map(([slug]) => slug);
+}
+
 export const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: "Личное использование",
   commercial: "Коммерческое использование",
@@ -318,7 +349,15 @@ export const LICENSE_LABELS: Record<LicenseType, string> = {
 export const ALLOWED_FILE_FORMATS: Record<DigitalProductType, string[]> = {
   site: ["zip", "glb", "mp4"],
   prompt: ["txt", "json", "yaml"],
-  skill: ["json", "yaml", "py"],
+  skill: ["json", "yaml", "zip"],
   agent: ["json", "yaml", "zip", "py"],
-  subscription: ["zip", "json"],
-  "3d_model": ["stl", "3mf", "obj"],};
+  subscription: ["json"],
+  "3d_model": ["stl", "3mf", "obj", "blend", "fbx"],
+  software: ["zip", "exe", "msi", "dmg", "appimage", "py", "js", "ts"],
+  game: ["zip", "apk", "exe", "dmg"],
+  graphics: ["svg", "ai", "psd", "png", "jpg", "pdf"],
+  music: ["mp3", "wav", "flac", "ogg", "aac"],
+  book: ["epub", "pdf", "mobi", "azw3", "mp3"],
+  course: ["zip", "mp4", "pdf", "html"],
+  ecosystem: ["json", "yaml", "zip"],
+};
