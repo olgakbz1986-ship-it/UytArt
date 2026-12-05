@@ -440,6 +440,19 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   };
 
   const publish = async () => {
+    /* §1.5/§2.4: СЕРВЕРНАЯ проверка лимита товаров перед публикацией (редактирование не тратит слот) */
+    if (!editing) {
+      try {
+        await useTariffStore.getState().assertLimit("product_create");
+      } catch (e) {
+        if (e instanceof LimitReachedError) {
+          setLimitWall({ title: "Лимит товаров исчерпан", limit: e.limit, used: e.used, action: "product_create" });
+          return;
+        }
+        setLimitWall({ title: "Сервер недоступен, попробуйте позже", limit: -1, used: -1 });
+        return;
+      }
+    }
     setBusy(true);
     const base = buildDigitalPayload(d);
 
