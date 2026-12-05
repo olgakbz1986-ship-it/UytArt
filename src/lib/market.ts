@@ -23,6 +23,13 @@ export const DIGITAL_TYPE_TO_CATEGORY: Record<DigitalProductType, { categoryId: 
   agent:        { categoryId: "ai_agents",       sub: "готовые-ии-агенты" },
   subscription: { categoryId: "subscriptions",   sub: "подписка-на-ии-агентов-и-скиллы" },
   "3d_model": { categoryId: "models_3d", sub: "STL для 3D-печати" },
+  software:   { categoryId: "software", sub: "программы-и-код" },
+  game:       { categoryId: "games_apps", sub: "игры-и-приложения" },
+  graphics:   { categoryId: "graphics", sub: "графика-и-дизайн" },
+  music:      { categoryId: "music_sound", sub: "музыка-и-звук" },
+  book:       { categoryId: "digital_books", sub: "цифровые-книги-и-аудиокниги" },
+  course:     { categoryId: "courses", sub: "курсы-и-знания" },
+  ecosystem:  { categoryId: "ecosystems", sub: "экосистемы-и-автоматизации" },
 };
 
 /* Палитра градиентов-заглушек для карточек без превью */

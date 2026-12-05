@@ -23,6 +23,10 @@ export interface ProductViewCoreProps {
   interactive?: boolean;
   kind?: "physical" | "digital";
   digitalMeta?: any;
+  purchased?: boolean;
+  onPurchase?: () => void;
+  onDownload?: () => void;
+  onTestDrive?: () => void;
   /* ID товара на сервере — при наличии карточка запрашивает персональное
      предложение доставки для города текущего покупателя. */
   productId?: string;
