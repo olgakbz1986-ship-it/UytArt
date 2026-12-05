@@ -4,7 +4,7 @@ import { ProductWizard_v2 } from "../components/ProductWizard_v2";
 import { api } from "../lib/api";
 import { useNotifyStore } from "../lib/notify";
 import { useDigitalStore } from "../lib/digital";
-import { DIGITAL_TYPE_META } from "../types/digital";
+import { DIGITAL_TYPE_META, type DigitalProductType } from "../types/digital";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer,
 } from "recharts";
@@ -1760,6 +1760,47 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 <button onClick={() => acc.removeProduct(p.id)} className="w-9 h-9 rounded-[10px] flex items-center justify-center text-ink-mute hover:text-error hover:bg-error-soft cursor-pointer transition-colors"><X size={16} /></button>
               </div>
             ))}
+
+            {/* === СЕКЦИЯ ЦИФРОВЫХ ТОВАРОВ (Этап 3.1c) === */}
+            {digitalProducts.length > 0 && (
+              <div className="mt-6 pt-6 border-t border-line-soft">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-display font-bold text-[16px] text-ink flex items-center gap-2">
+                    <Sparkles size={16} className="text-accent" />
+                    Цифровые товары
+                  </h3>
+                  <span className="text-[12px] text-ink-mute">{digitalProducts.length} шт.</span>
+                </div>
+                <div className="space-y-3">
+                  {digitalProducts.map((p) => {
+                    const meta = DIGITAL_TYPE_META[p.type as DigitalProductType];
+                    return (
+                      <div key={p.id} className="bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
+                        {p.previewUrl && (
+                          <span className="relative w-11 h-11 rounded-[8px] overflow-hidden border border-line-soft shrink-0">
+                            <img src={p.previewUrl} alt="" className="w-full h-full object-cover" />
+                          </span>
+                        )}
+                        <div className="flex-1 min-w-[200px]">
+                          <p className="font-bold text-[14.5px] text-ink flex items-center gap-2 flex-wrap">
+                            {p.title || "Без названия"}
+                            {p.status === "draft" && <Badge tone="warning">Черновик</Badge>}
+                            {p.status === "published" && <Badge tone="success">Опубликован</Badge>}
+                            {p.status === "archived" && <Badge tone="neutral">Архив</Badge>}
+                            {meta && <Badge tone="ai">{meta.icon} {meta.label}</Badge>}
+                          </p>
+                          <p className="text-[12px] text-ink-mute mt-0.5">
+                            {meta?.icon} {meta?.label || p.type} · {fmt(p.price)} · {fmtDate(p.createdAt)}
+                          </p>
+                        </div>
+                        <button onClick={() => window.location.hash = "/seller/product/" + p.id + "/edit"} className="text-[12px] font-semibold text-accent hover:text-accent-deep cursor-pointer transition-colors">Изменить</button>
+                        <button onClick={() => archiveDigitalProduct(p.id)} className="text-[12px] font-semibold text-ink-soft hover:text-ink cursor-pointer transition-colors">Архив</button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3558,7 +3599,7 @@ export function LegalPage() {
    Контакты: 3 сценария поддержки + FAQ + форма
    ============================================================ */
 export function ContactsPage() {
-  const user = useAppStore((s) => s.session);
+  const _user = useAppStore((s) => s.session);
   const [form, setForm] = useState({ name: "", email: "", topic: "Вопрос по заказу", message: "" });
   const [sent, setSent] = useState(false);
   const [faqOpen, setFaqOpen] = useState<number | null>(null);
@@ -3770,15 +3811,18 @@ function DeliveryRequestsPanel({ shopId }: { shopId?: string }) {
       } else {
         setError(data.error || "Ошибка загрузки");
       }
-    } catch (e) {
+    } catch {
       setError("Ошибка сети");
     } finally {
       setLoading(false);
     }
-  }, [loadRequests, shopId]);
+  }, [shopId]);
 
   useEffect(() => {
-    loadRequests();
+    // React 18+: setState внутри useEffect вызывает каскадные рендеры.
+    // Оборачиваем в setTimeout(0), чтобы setState был асинхронным.
+    const t = setTimeout(() => loadRequests(), 0);
+    return () => clearTimeout(t);
   }, [loadRequests, shopId]);
 
   const updateRequest = async (id: string, patch: any) => {
