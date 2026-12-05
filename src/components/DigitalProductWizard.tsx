@@ -346,11 +346,29 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const prev = () => { setErrors([]); setStep((s) => Math.max(1, s - 1)); };
 
   /* ---------- загрузка файлов ---------- */
-  const bufToBase64 = (buf: ArrayBuffer): string => {
+  const _bufToBase64 = (buf: ArrayBuffer): string => {
     const bytes = new Uint8Array(buf);
     let bin = ""; const chunk = 0x8000;
     for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
     return btoa(bin);
+  };
+
+  const saveDraft = async () => {
+    setBusy(true);
+    const base = buildDigitalPayload(d);
+
+    let resultId: string | undefined;
+    if (editing) {
+      const ok = updateProduct(editing.id, { ...base, status: "draft" } as Partial<DigitalProduct>);
+      if (!ok) { alert("Редактирование запрещено: вы не владелец продукта."); setBusy(false); return; }
+      resultId = editing.id;
+    } else {
+      const p = createProduct({ ...base, status: "draft" } as Parameters<typeof createProduct>[0]);
+      if (!p) { alert("Создание доступно только верифицированному продавцу."); setBusy(false); return; }
+      resultId = p.id;
+    }
+    setBusy(false);
+    onClose(resultId);
   };
 
   const publish = async () => {
@@ -359,11 +377,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
     let resultId: string | undefined;
     if (editing) {
-      const ok = updateProduct(editing.id, base as Partial<DigitalProduct>);
+      const ok = updateProduct(editing.id, { ...base, status: "published" } as Partial<DigitalProduct>);
       if (!ok) { alert("Редактирование запрещено: вы не владелец продукта."); setBusy(false); return; }
       resultId = editing.id;
     } else {
-      const p = createProduct(base as Parameters<typeof createProduct>[0]);
+      const p = createProduct({ ...base, status: "published" } as Parameters<typeof createProduct>[0]);
       if (!p) { alert("Создание доступно только верифицированному продавцу."); setBusy(false); return; }
       resultId = p.id;
     }
@@ -374,7 +392,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const swipe = (dir: number) => { if (dir < 0 && step > 1) prev(); else if (dir > 0 && step < 5) next(); };
 
   const accent = d.type ? DIGITAL_TYPE_META[d.type as DigitalProductType] : null;
-  const myPurchasesForSubs = useDigitalStore.getState().products.filter((p) => p.ownerId === useAppStore.getState().session?.userId && p.type !== "subscription");
+  const _myPurchasesForSubs = useDigitalStore.getState().products.filter((p) => p.ownerId === useAppStore.getState().session?.userId && p.type !== "subscription");
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4"
@@ -430,8 +448,13 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
         <div className="shrink-0 border-t border-line-soft px-4 sm:px-7 py-3 flex gap-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           {step > 1 && <Btn variant="outline" onClick={prev} className="min-h-[44px]">Назад</Btn>}
           <div className="flex-1" />
+          {d.type && (
+            <Btn variant="outline" onClick={saveDraft} disabled={busy} className="min-h-[44px]">
+              {busy ? "Сохранение…" : "Сохранить черновик"}
+            </Btn>
+          )}
           {step < 5 && <Btn variant="primary" onClick={next} disabled={busy} className="min-h-[44px]">Далее</Btn>}
-          {step === 5 && <Btn variant="primary" onClick={publish} disabled={busy}>{busy ? "Публикация…" : editing ? "Сохранить изменения" : "Опубликовать"}</Btn>}
+          {step === 5 && <Btn variant="primary" onClick={publish} disabled={busy}>{busy ? "Публикация…" : "Опубликовать"}</Btn>}
         </div>
       </div>
     </div>
