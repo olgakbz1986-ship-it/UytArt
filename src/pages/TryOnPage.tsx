@@ -13,7 +13,6 @@ export function TryOnPage() {
 
   const [userImage, setUserImage] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [resultImage, setResultImage] = useState<string | null>(null);
   // Ленивая инициализация: если в URL есть session, сразу показываем результат (для функции "Поделиться")
   const initialSession = searchParams.get("session");
   const [sessionId, setSessionId] = useState<string | null>(initialSession);
