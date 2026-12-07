@@ -906,7 +906,7 @@ export function ProductEditorPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setDraft({ ...draft, kind: "physical" })} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-line-soft text-ink-mute hover:border-line" : "border-accent bg-accent/10 text-ink"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>📦 Физический</button>
-                <button type="button" onClick={() => setDraft({ ...draft, kind: "digital" })} disabled={!!id}
+                <button type="button" onClick={() => navigate("/seller/digital/new")} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-accent bg-accent/10 text-ink" : "border-line-soft text-ink-mute hover:border-line"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>✨ Цифровой</button>
               </div>
               {!!id && <p className="text-[11px] text-ink-mute mt-1">Тип существующего товара не меняется.</p>}
@@ -921,11 +921,12 @@ export function ProductEditorPage() {
                 value={draft.category} 
                 sub={draft.subcategory} 
                 onChange={(cat, sb) => {
-                  // Авто-определение kind по категории
                   const catObj = CATEGORIES.find(c => c.slug === cat);
-                  const isDigital = catObj && catObj.group === 'digital';
-                  const newKind = isDigital ? 'digital' : 'physical';
-                  setDraft({ ...draft, category: cat, subcategory: sb, kind: newKind });
+                  if (catObj && catObj.group === 'digital') {
+                    navigate("/seller/digital/new");
+                    return;
+                  }
+                  setDraft({ ...draft, category: cat, subcategory: sb, kind: 'physical' });
                 }} 
               />
               </Field>
