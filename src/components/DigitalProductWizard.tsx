@@ -572,7 +572,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       e.push("Загрузите файл публичного превью.");
     }
     const payload = buildDigitalPayload({ ...d, step });
-    for (const field of digitalFormatByType[d.type].requiredFields) {
+    for (const field of digitalFormatByType[d.type as DigitalProductType].requiredFields) {
       const value = payload[field as keyof typeof payload];
       const present = Array.isArray(value) ? value.length > 0
         : typeof value === "string" ? value.trim().length > 0
@@ -888,12 +888,13 @@ async function makeWatermarkedFile(file: File): Promise<File> {
    Показывается справа на десктопе, скрыта на мобильных.
    ============================================================ */
 function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
-  const checks = [
+  type CheckItem = { label: string; ok: boolean; hidden?: boolean };
+  const checks: CheckItem[] = [
     { label: "Тип выбран", ok: !!d.type },
     { label: "Заголовок (5–100)", ok: d.title?.trim().length >= 5 && d.title?.trim().length <= 100 },
     { label: "Описание (20–2000)", ok: d.description?.trim().length >= 20 && d.description?.trim().length <= 2000 },
     { label: "Цена (0–1 000 000)", ok: Number(d.price) >= 0 && Number(d.price) <= 1_000_000 },
-    { label: "Файл продукта", ok: !!d.fileUrl || editing },
+    { label: "Файл продукта", ok: !!d.fileUrl || editing, hidden: digitalFormatByType[d.type as DigitalProductType]?.fileRequired === false },
     { label: "Превью (png/jpg)", ok: !!d.previewUrl },
     { label: "Поля типа", ok: (() => {
         if (d.type === "prompt") return !!d.systemPrompt?.trim();
@@ -901,8 +902,9 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
         return true;
       })() },
   ];
-  const done = checks.filter((c) => c.ok).length;
-  const total = checks.length;
+  const visibleChecks = checks.filter((c) => !c.hidden);
+  const total = visibleChecks.length;
+  const done = visibleChecks.filter((c) => c.ok).length;
   const percent = Math.round((done / total) * 100);
 
   return (
@@ -919,7 +921,7 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
           </div>
         </div>
         <ul className="space-y-2">
-          {checks.map((c) => (
+          {checks.filter((c) => !c.hidden).map((c) => (
             <li key={c.label} className="flex items-start gap-2 text-[12.5px]">
               <span className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5 ${c.ok ? "bg-success-soft text-[#4d7327]" : "bg-line-soft text-ink-mute"}`}>
                 {c.ok ? "✓" : "·"}
