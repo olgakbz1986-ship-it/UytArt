@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import type { DigitalProduct } from "../types/digital";
+import { digitalFormatByType } from "../types/digital";
 import { Btn } from "../components/ui";
 import { ProductViewCore } from "../components/ProductViewCore";
 
