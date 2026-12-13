@@ -11,8 +11,8 @@ if (!SECRET) {
   process.exit(1);
 }
 
-const DIGITAL_UPLOADS_DIR = path.join(__dirname, 'uploads', 'digital');
-const PUBLIC_PREVIEWS_DIR = path.join(__dirname, '..', 'public', 'previews');
+const DIGITAL_UPLOADS_DIR = process.env.DIGITAL_UPLOADS_DIR || path.join(__dirname, 'uploads', 'digital');
+const PUBLIC_PREVIEWS_DIR = process.env.PUBLIC_PREVIEWS_DIR || path.join(__dirname, '..', 'public', 'previews');
 
 if (!fs.existsSync(DIGITAL_UPLOADS_DIR)) fs.mkdirSync(DIGITAL_UPLOADS_DIR, { recursive: true });
 if (!fs.existsSync(PUBLIC_PREVIEWS_DIR)) fs.mkdirSync(PUBLIC_PREVIEWS_DIR, { recursive: true });
@@ -24,6 +24,8 @@ function generateUniqueFilename(originalName) {
 }
 
 module.exports = {
+  digitalUploadsDir: DIGITAL_UPLOADS_DIR,
+  publicPreviewsDir: PUBLIC_PREVIEWS_DIR,
   uploadDigitalFile: (fileBuffer, originalName) => {
     const filename = generateUniqueFilename(originalName);
     const filepath = path.join(DIGITAL_UPLOADS_DIR, filename);

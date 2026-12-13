@@ -25,6 +25,8 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 
+RUN mkdir -p /app/data && chown -R node:node /app/data
+
 EXPOSE 8787
 USER node
 CMD ["node", "server/index.cjs"]

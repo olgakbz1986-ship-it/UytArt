@@ -31,9 +31,14 @@ services:
       JWT_SECRET: dev-insecure-secret-change-me
       ALLOWED_ORIGINS: http://localhost:5173,http://localhost:8080
       API_URL: ${API_URL:-http://localhost:8787}
+      DIGITAL_DB_FILE: /app/data/digital-db.json
+      DIGITAL_UPLOADS_DIR: /app/data/uploads
+      PUBLIC_PREVIEWS_DIR: /app/data/previews
       SMTP_HOST: ""
     ports:
       - "8787:8787"
+    volumes:
+      - digitaldata:/app/data
     command: sh -c "node server/db/migrate.cjs && node server/index.cjs"
 
   frontend:
@@ -47,6 +52,7 @@ services:
 
 volumes:
   pgdata:
+  digitaldata:
 
 networks:
   default:

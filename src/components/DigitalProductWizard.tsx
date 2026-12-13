@@ -23,12 +23,15 @@ import type {
   DigitalProduct, DigitalProductType, LicenseType, TargetAIModel, SkillFormat,
   ModelProvider, BillingCycle, SubscriptionTier,
 } from "../types/digital";
-import { DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS } from "../types/digital";
+import {
+  DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, digitalFormatByType, PREVIEW_FILE_FORMATS,
+} from "../types/digital";
 import { Btn, Field } from "./ui";
 import { Sparkles } from "lucide-react";
 import { Model3DViewer } from "./Model3DViewer";
 import OverlimitPackModal from "./OverlimitPackModal";
 import { useTariffStore, LimitReachedError } from "../lib/tariff";
+import { DigitalUploadError, uploadDigitalAsset } from "../lib/digitalUpload";
 
 const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> = [
   { t: "site", title: "Сайт и шаблон", desc: "Готовый сайт, лендинг или шаблон с исходниками и демо." },
@@ -50,6 +53,7 @@ export const emptyDraft = () => ({
   title: "", description: "", price: "", licenseType: "personal" as LicenseType, version: "1.0",
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
   previewMode: "image" as "image" | "video" | "demo" | "3d",
+  step: 1,
   aiCover: "", aiBullets: [] as string[],
   /* site */ techStack: "", demoUrl: "", includesSourceCode: false,
   /* prompt */ systemPrompt: "", exampleInputs: [""], exampleOutputs: [""], targetAI: "gpt4" as TargetAIModel,
@@ -58,6 +62,12 @@ export const emptyDraft = () => ({
   /* subscription */ billingCycle: "monthly" as BillingCycle, includedProducts: "", tier: "basic" as SubscriptionTier, features: "",
 });
 type Draft = ReturnType<typeof emptyDraft>;
+
+function previewExtensionsForModes(modes: string[]): string[] {
+  return modes
+    .filter((mode): mode is keyof typeof PREVIEW_FILE_FORMATS => mode in PREVIEW_FILE_FORMATS)
+    .flatMap((mode) => PREVIEW_FILE_FORMATS[mode]);
+}
 
 interface Props {
   open: boolean;
@@ -81,7 +91,7 @@ export function buildDigitalPayload(d: any) {
   return base;
 }
 
-export function DigitalTypeCards({ value, onChange }: { value: string; onChange: (t: string) => void }) {
+export function DigitalTypeCards({ value, onChange }: { value: string; onChange: (t: DigitalProductType) => void }) {
   return (
             <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-3">
               {TYPE_CARDS.map((c) => {
@@ -134,81 +144,50 @@ export function DigitalProductBasics({ d, set }: any) {
 
 export function DigitalProductFields({ d, set, editing, showFiles, showTypeFields }: any) {
   const [busy, setBusy] = useState(false);
+  const previewConfig = d.type ? digitalFormatByType[d.type as DigitalProductType] : null;
+  const sessionUserId = useAppStore((state) => state.session?.userId);
+  const myPurchasesForSubs = useDigitalStore((state) =>
+    state.products.filter((product) => product.ownerId === sessionUserId && product.type !== "subscription")
+  );
   const uploadProductFile = async (f: File) => {
     const ext = (f.name.split(".").pop() || "").toLowerCase();
     const allowed = d.type ? ALLOWED_FILE_FORMATS[d.type as DigitalProductType] : [];
     if (allowed.length && !allowed.includes(ext)) { alert(`Формат .${ext} недопустим для типа «${d.type}». Разрешены: ${allowed.join(", ")}`); return; }
     setBusy(true);
     try {
-      const buf = await f.arrayBuffer();
-      const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${d.type}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
-      });
-      const j = await r.json();
-      if (r.ok && j.fileUrl) set("fileUrl", j.fileUrl); else alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить файл");
-    } catch { alert("Сервер недоступен. Файл будет привязан локально (демо-режим)."); set("fileUrl", "local://" + f.name); }
-    set("fileName", f.name);
-    setBusy(false);
+      const fileUrl = await uploadDigitalAsset("product", f, d.type as DigitalProductType);
+      set("fileUrl", fileUrl);
+      set("fileName", f.name);
+    } catch (error) {
+      alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить файл.");
+      console.error("[digital product file] upload failed", { filename: f.name, error });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const uploadPreview = async (f: File) => {
-    const isImage = /image\/(png|jpeg)/.test(f.type);
-    const isVideo = /video\/(mp4|webm)/.test(f.type);
-    const is3D = d.type === "3d_model" && /\.(stl|3mf|obj)$/i.test(f.name);
-    if (!isImage && !isVideo && !is3D) { alert("Превью: png/jpg, mp4/webm или 3D (stl/3mf/obj)"); return; }
-    setBusy(true);
-    if (is3D) {
-      // 3D-файл: отправляем на сервер (публичная ссылка)
-      try {
-        const buf = await f.arrayBuffer();
-        const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ base64: __bufToBase64(buf), filename: f.name }),
-        });
-        const j = await r.json();
-        if (r.ok && j.previewUrl) {
-          set("previewUrl", j.previewUrl);
-          set("previewMode", "3d");
-        } else {
-          alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить 3D-модель");
-        }
-      } catch {
-        alert("Сервер недоступен. Попробуйте позже.");
-      }
-      set("previewName", f.name);
-      setBusy(false);
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    const previewKinds = Object.keys(PREVIEW_FILE_FORMATS) as Array<keyof typeof PREVIEW_FILE_FORMATS>;
+    const kind = previewKinds.find((candidate) => PREVIEW_FILE_FORMATS[candidate].includes(ext));
+    if (!kind || !previewConfig?.previewModes.includes(kind)) {
+      const allowed = previewConfig ? previewExtensionsForModes(previewConfig.previewModes) : [];
+      alert(`Этот формат нельзя использовать для превью товара «${d.type || "не выбран"}». Разрешены: ${allowed.join(", ") || "сначала выберите тип товара"}.`);
       return;
     }
+    setBusy(true);
     try {
-      const buf = await f.arrayBuffer();
-      const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
-      });
-      const j = await r.json();
-      if (r.ok && j.previewUrl) {
-        set("previewUrl", j.previewUrl);
-        set("previewMode", isVideo ? "video" : "image");
-      } else {
-        alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить превью");
-      }
-    } catch {
-      /* офлайн: для картинок — canvas с водяным знаком, для видео — data-URL */
-      if (isImage) {
-        const url = await makeWatermarkedDataUrl(f);
-        set("previewUrl", url);
-        set("previewMode", "image");
-      } else {
-        const url = URL.createObjectURL(f);
-        set("previewUrl", url);
-        set("previewMode", "video");
-      }
+      const uploadFile = kind === "image" ? await makeWatermarkedFile(f) : f;
+      const previewUrl = await uploadDigitalAsset("preview", uploadFile, d.type as DigitalProductType);
+      set("previewUrl", previewUrl);
+      set("previewMode", kind === "3d" ? "3d" : kind);
+      set("previewName", f.name);
+    } catch (error) {
+      alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить превью.");
+      console.error("[digital preview] upload failed", { filename: f.name, error });
+    } finally {
+      setBusy(false);
     }
-    set("previewName", f.name);
-    setBusy(false);
   };
 
   const setDemoUrl = (url: string) => {
@@ -239,7 +218,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px]">
                     <span className="text-[22px]">🖼️</span>
                     <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать файл (png/jpg/mp4/webm)…"}</span>
-                    <input type="file" accept="image/png,image/jpeg,video/mp4,video/webm" className="hidden"
+                    <input type="file" accept={d.type ? previewExtensionsForModes(previewConfig?.previewModes || []).map((format) => `.${format}`).join(",") : undefined} className="hidden"
                       onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
                   </label>
                   <div className="flex items-center gap-2 flex-1 min-w-[200px]">
@@ -465,13 +444,6 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const prev = () => { setErrors([]); setStep((s) => Math.max(1, s - 1)); };
 
   /* ---------- загрузка файлов ---------- */
-  const _bufToBase64 = (buf: ArrayBuffer): string => {
-    const bytes = new Uint8Array(buf);
-    let bin = ""; const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-    return btoa(bin);
-  };
-
   const saveDraft = async () => {
     setBusy(true);
     const base = buildDigitalPayload(d);
@@ -539,8 +511,6 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const swipe = (dir: number) => { if (dir < 0 && step > 1) prev(); else if (dir > 0 && step < 5) next(); };
 
   const accent = d.type ? DIGITAL_TYPE_META[d.type as DigitalProductType] : null;
-  const _myPurchasesForSubs = useDigitalStore.getState().products.filter((p) => p.ownerId === useAppStore.getState().session?.userId && p.type !== "subscription");
-
   return (
     <div className="fixed inset-0 z-[200] bg-black/50 flex items-end sm:items-center justify-center sm:p-4"
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
@@ -699,11 +669,11 @@ function ListEditor({ label, items, onChange, placeholder }: { label: string; it
 function splitList(s: string): string[] { return s.split(",").map((x) => x.trim()).filter(Boolean); }
 function safeJson(s: string): Record<string, unknown> { try { return JSON.parse(s); } catch { return {}; } }
 
-/** офлайн-водяной знак: canvas поверх изображения превью */
-async function makeWatermarkedDataUrl(f: File): Promise<string> {
+/** Add the marketplace watermark before the public preview is uploaded. */
+async function makeWatermarkedFile(file: File): Promise<File> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    const url = URL.createObjectURL(f);
+    const url = URL.createObjectURL(file);
     img.onload = () => {
       const c = document.createElement("canvas");
       c.width = img.width; c.height = img.height;
@@ -714,8 +684,11 @@ async function makeWatermarkedDataUrl(f: File): Promise<string> {
       ctx.fillStyle = "rgba(255,255,255,.55)";
       ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 6;
       ctx.fillText("Quantiform", c.width * 0.05, c.height * 0.93);
-      URL.revokeObjectURL(url);
-      resolve(c.toDataURL("image/jpeg", 0.85));
+      c.toBlob((blob) => {
+        URL.revokeObjectURL(url);
+        if (!blob) { reject(new Error("watermark_encode_failed")); return; }
+        resolve(new File([blob], file.name, { type: file.type === "image/png" ? "image/png" : "image/jpeg" }));
+      }, file.type === "image/png" ? "image/png" : "image/jpeg", 0.9);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("load")); };
     img.src = url;
@@ -789,20 +762,24 @@ export function DigitalVersionForm({ product, onDone }: { product: DigitalProduc
   const [fileUrl, setFileUrl] = useState("");
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
+  const allowedFormats = ALLOWED_FILE_FORMATS[product.type];
 
   const upload = async (f: File) => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!allowedFormats.includes(ext)) {
+      alert(`Формат .${ext} недопустим. Разрешены: ${allowedFormats.join(", ")}.`);
+      return;
+    }
     setBusy(true);
     try {
-      const buf = await f.arrayBuffer();
-      const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${product.type}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
-      });
-      const j = await r.json();
-      setFileUrl(r.ok && j.fileUrl ? j.fileUrl : "local://" + f.name);
-    } catch { setFileUrl("local://" + f.name); }
-    setFileName(f.name);
-    setBusy(false);
+      setFileUrl(await uploadDigitalAsset("product", f, product.type));
+      setFileName(f.name);
+    } catch (error) {
+      alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить файл.");
+      console.error("[digital version] upload failed", { filename: f.name, error });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -813,7 +790,7 @@ export function DigitalVersionForm({ product, onDone }: { product: DigitalProduc
       <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
         <span className="text-[22px]">📦</span>
         <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : fileName || "Выбрать новый файл…"}</span>
-        <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        <input type="file" className="hidden" accept={allowedFormats.map((format) => `.${format}`).join(",")} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       </label>
       <Btn variant="primary" className="w-full min-h-[44px]" disabled={busy || !fileUrl || !/^\d+\.\d+$/.test(version)}
         onClick={() => {

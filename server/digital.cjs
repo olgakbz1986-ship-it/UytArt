@@ -5,12 +5,30 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const storage = require("./digital-storage.cjs");
-const ALLOWED_FILE_FORMATS = require("./digital-formats.cjs");
+const DIGITAL_CATALOG = require("./digital-formats.cjs");
+const ALLOWED_FILE_FORMATS = DIGITAL_CATALOG.formats;
 
 const DAY = 24 * 3600 * 1000;
 
+function decodeFilename(value) {
+  if (!value) return "";
+  try { return decodeURIComponent(value); } catch { return ""; }
+}
+function previewExtensionsForType(type) {
+  const config = DIGITAL_CATALOG.types[type];
+  if (!config) return [];
+  return [...new Set(config.previewModes.flatMap((mode) => DIGITAL_CATALOG.previewFormats[mode] || []))];
+}
+function publicDigitalProduct(product) {
+  const safe = { ...product };
+  delete safe.fileUrl;
+  delete safe.systemPrompt;
+  delete safe.agentConfig;
+  return safe;
+}
+
 /* ---------- хранилище записей (JSON-dev) ---------- */
-const FILE = path.resolve(__dirname, "dev-db.json");
+const FILE = path.resolve(process.env.DIGITAL_DB_FILE || path.join(__dirname, "dev-db.json"));
 function load() { return fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")) : {}; }
 function save(d) { fs.writeFileSync(FILE, JSON.stringify(d, null, 2)); }
 function seg() {
@@ -73,9 +91,6 @@ const PLANS = [
 /* ---------- демо-продукты для первого запуска ---------- */
 function seedDemo(s) {
   if (s.products.length) return;
-  const now = new Date().toISOString();
-  s.products.push(
-  );
 }
 
 module.exports = { mount };
@@ -95,7 +110,7 @@ function mount(app, { guard, softGuard, db }) {
         list = list.filter((p) => p.status === "published");
       }
       // приватные поля не покидают сервер до покупки
-      const safe = list.map(({ systemPrompt, agentConfig, fileUrl, ...rest }) => rest);
+      const safe = list.map(publicDigitalProduct);
       res.json({ products: safe });
     } catch (e) { console.error("[DIGITAL LIST ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -107,7 +122,7 @@ function mount(app, { guard, softGuard, db }) {
       const p = s.products.find((x) => x.id === req.params.id);
       if (!p) return res.status(404).json({ error: "not_found" });
       const access = req.userId ? hasDigitalAccess(s, req.userId, p) : { ok: false };
-      const { systemPrompt, agentConfig, fileUrl, ...pub } = p;
+      const pub = publicDigitalProduct(p);
       const used = req.userId ? (s.testDrives[`${req.userId}:${p.id}`]?.count || 0) : 0;
       res.json({ product: pub, hasAccess: access.ok, accessVia: access.via || null, testDrivesUsed: used, testDrivesLeft: Math.max(0, (p.testDriveLimit || 2) - used) });
     } catch (e) { console.error("[DIGITAL GET ERROR]", e); res.status(500).json({ error: "server" }); }
@@ -176,7 +191,7 @@ function mount(app, { guard, softGuard, db }) {
       });
       if (denied) { logSecurity(null, { userId: req.userId, endpoint: "PATCH /api/digital/products/" + req.params.id, productId: req.params.id, ipAddress: clientIp(req), action: "ownership_violation" }); return res.status(403).json({ error: "forbidden" }); }
       if (!updated) return res.status(404).json({ error: "not_found" });
-      const { systemPrompt, agentConfig, fileUrl, ...pub } = updated;
+      const pub = publicDigitalProduct(updated);
       res.json({ product: pub });
     } catch (e) { console.error("[DIGITAL PATCH ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -200,35 +215,45 @@ function mount(app, { guard, softGuard, db }) {
   /* ===== загрузка приватного файла (только владелец продукта) ===== */
   app.post("/api/digital/upload", guard, async (req, res) => {
     try {
-      const { base64, filename, productId, productType } = req.body || {};
-      if (!base64 || !filename) return res.status(400).json({ error: "no_file" });
-      const buf = Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
-      if (buf.length > 30 * 1024 * 1024) return res.status(413).json({ error: "too_large" });
+      const body = Buffer.isBuffer(req.body) ? {} : req.body || {};
+      const base64 = body.base64;
+      const filename = body.filename || decodeFilename(req.get("x-file-name"));
+      const productId = body.productId;
+      const productType = req.get("x-product-type") || body.productType || req.query.type;
+      if ((!Buffer.isBuffer(req.body) && !base64) || !filename) return res.status(400).json({ error: "no_file" });
+      const buf = Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
+      if (!buf.length) return res.status(400).json({ error: "empty_file" });
+      if (buf.length > DIGITAL_CATALOG.limits.uploadBytes) return res.status(413).json({ error: "too_large" });
 
       /* §9: серверная валидация формата файла по типу продукта */
-      const ext = String(filename).split(".").pop()?.toLowerCase() || "";
+      const ext = path.extname(String(filename)).slice(1).toLowerCase();
       let type = productType;
       if (!type && productId) {
-        writeSeg((s) => { const p = s.products.find((x) => x.id === productId); if (p) type = p.type; });
+        const product = seg().products.find((item) => item.id === productId);
+        if (product) type = product.type;
       }
-      if (type && ALLOWED_FILE_FORMATS[type]) {
-        const allowed = ALLOWED_FILE_FORMATS[type];
-        if (!allowed.includes(ext)) {
-          return res.status(400).json({ error: "bad_file_format", allowed, ext });
-        }
+      if (!type || !ALLOWED_FILE_FORMATS[type]) return res.status(400).json({ error: "bad_type" });
+      const allowed = ALLOWED_FILE_FORMATS[type];
+      if (!allowed.includes(ext)) {
+        return res.status(400).json({ error: "bad_file_format", allowed, ext });
+      }
+      if (productId) {
+        const product = seg().products.find((item) => item.id === productId);
+        if (!product) return res.status(404).json({ error: "not_found" });
+        if (product.ownerId !== req.userId) return res.status(403).json({ error: "forbidden" });
       }
 
       const fileUrl = storage.uploadDigitalFile(buf, String(filename));
       if (productId) { // если продукт уже создан — привязка строго владельцем
-        let denied = false, found = false;
         writeSeg((s) => {
           const p = s.products.find((x) => x.id === productId);
-          if (!p) return; found = true;
-          if (p.ownerId !== req.userId) { denied = true; return; }
-          p.fileUrl = fileUrl; p.updatedAt = new Date().toISOString();
+          if (p && p.ownerId === req.userId) {
+            p.fileUrl = fileUrl;
+            p.updatedAt = new Date().toISOString();
+          }
         });
-        if (denied) return res.status(403).json({ error: "forbidden" });
-        if (!found && String(productId).startsWith("dp_")) return res.status(404).json({ error: "not_found" });
       }
       res.json({ fileUrl });
     } catch (e) { console.error("[DIGITAL UPLOAD ERROR]", e); res.status(500).json({ error: "server" }); }
@@ -237,10 +262,24 @@ function mount(app, { guard, softGuard, db }) {
   /* ===== загрузка публичного превью ===== */
   app.post("/api/digital/preview", guard, async (req, res) => {
     try {
-      const { base64, filename } = req.body || {};
-      if (!base64 || !/\.(png|jpe?g|stl|3mf|obj)$/i.test(filename || "")) return res.status(400).json({ error: "bad_preview_format" });
-      const buf = Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
-      if (buf.length > 500 * 1024 * 1024) return res.status(413).json({ error: "too_large" });
+      const body = Buffer.isBuffer(req.body) ? {} : req.body || {};
+      const base64 = body.base64;
+      const filename = body.filename || decodeFilename(req.get("x-file-name"));
+      const type = req.get("x-product-type") || body.productType || req.query.type;
+      if ((!base64 && !Buffer.isBuffer(req.body)) || !filename) return res.status(400).json({ error: "no_file" });
+      if (!type || !DIGITAL_CATALOG.types[type]) return res.status(400).json({ error: "bad_type" });
+      const ext = path.extname(String(filename)).slice(1).toLowerCase();
+      const previewKind = Object.keys(DIGITAL_CATALOG.previewFormats).find((kind) =>
+        DIGITAL_CATALOG.previewFormats[kind].includes(ext)
+      );
+      if (!previewKind || !DIGITAL_CATALOG.types[type].previewModes.includes(previewKind)) {
+        return res.status(400).json({ error: "bad_preview_format", allowed: previewExtensionsForType(type) });
+      }
+      const buf = Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
+      if (!buf.length) return res.status(400).json({ error: "empty_file" });
+      if (buf.length > DIGITAL_CATALOG.limits.uploadBytes) return res.status(413).json({ error: "too_large" });
       res.json({ previewUrl: storage.uploadPreview(buf, String(filename)) });
     } catch (e) { console.error("[DIGITAL PREVIEW ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -363,8 +402,8 @@ function mount(app, { guard, softGuard, db }) {
       const items = s.purchases.filter((x) => x.userId === req.userId).sort((a, b) => Date.parse(b.purchasedAt) - Date.parse(a.purchasedAt)).map((x) => {
         const p = s.products.find((pp) => pp.id === x.productId);
         if (!p) return { ...x, product: null, note: "Продавец удалил товар. Скачанные файлы остаются у вас." };
-        const { systemPrompt, agentConfig, fileUrl, ...pub } = p;
-        return { ...x, product: pub, updateAvailable: pub.version !== x.purchasedVersion };
+        const product = publicDigitalProduct(p);
+        return { ...x, product, updateAvailable: product.version !== x.purchasedVersion };
       });
       res.json({ purchases: items });
     } catch (e) { console.error("[DIGITAL MY-PURCHASES ERROR]", e); res.status(500).json({ error: "server" }); }
@@ -378,7 +417,11 @@ function mount(app, { guard, softGuard, db }) {
       if (!p) return res.status(404).json({ error: "not_found" });
       const access = req.userId ? hasDigitalAccess(s, req.userId, p) : { ok: false };
       if (!access.ok && p.ownerId !== req.userId) return res.status(403).json({ error: "no_access" });
-      res.json({ versions: s.versions.filter((v) => v.productId === p.id).sort((a, b) => Date.parse(b.releasedAt) - Date.parse(a.releasedAt)).map(({ fileUrl, ...v }) => v) });
+      res.json({ versions: s.versions.filter((v) => v.productId === p.id).sort((a, b) => Date.parse(b.releasedAt) - Date.parse(a.releasedAt)).map((version) => {
+        const safe = { ...version };
+        delete safe.fileUrl;
+        return safe;
+      }) });
     } catch (e) { console.error("[DIGITAL VERSIONS ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
@@ -432,7 +475,7 @@ function mount(app, { guard, softGuard, db }) {
         },
         salesByDay: byDay,
         recentPurchases: myPurchases.slice(-20).reverse(),
-        products: mine.map(({ systemPrompt, agentConfig, fileUrl, ...rest }) => rest),
+        products: mine.map(publicDigitalProduct),
       });
     } catch (e) { console.error("[DIGITAL ANALYTICS ERROR]", e); res.status(500).json({ error: "server" }); }
   });

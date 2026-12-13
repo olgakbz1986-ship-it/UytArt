@@ -14,6 +14,7 @@ const nodemailer = require("nodemailer");
    в dev допустима помеченная заглушка, в production её отсутствие =
    предупреждение при старте + 500 misconfigured на критических эндпоинтах. */
 const cfg = require("./config.cjs");
+const DIGITAL_LIMITS = require("./digital-formats.cjs").limits;
 
 /* §5.1 Структурированное логирование (pino): все security-события пишутся
    в JSON-формате для внешних систем мониторинга. Маскирование PII
@@ -163,8 +164,12 @@ app.use("/api/", apiLimiter); /* все остальные API-роуты — г
    (Buffer) для проверки HMAC-SHA256 — express.json() здесь запрещён.
    express.raw() монтируется ДО глобального json-парсера только на эти пути. */
 app.use("/api/webhooks", express.raw({ type: "*/*", limit: "1mb" }));
-app.use(express.json({ limit: "500mb" }));
-app.use("/previews", express.static(path.join(__dirname, "..", "public", "previews")));
+const digitalUploadLimit = `${Math.ceil(DIGITAL_LIMITS.uploadBytes / (1024 * 1024))}mb`;
+const digitalRequestLimit = `${Math.ceil(DIGITAL_LIMITS.requestBytes / (1024 * 1024))}mb`;
+app.use("/api/digital/upload", express.raw({ type: "application/octet-stream", limit: digitalUploadLimit }));
+app.use("/api/digital/preview", express.raw({ type: "application/octet-stream", limit: digitalUploadLimit }));
+app.use(express.json({ limit: digitalRequestLimit }));
+app.use("/previews", express.static(process.env.PUBLIC_PREVIEWS_DIR || path.join(__dirname, "..", "public", "previews")));
 app.use(cookieParser());
 
 /* Отзыв refresh-токенов (jti): dev — в памяти, prod — таблица PG.
@@ -326,6 +331,8 @@ setInterval(escrowTimeoutSweep, ESCROW_SCAN_MS).unref?.();
 app.use((err, req, res, _next) => {
   log.error("unhandled_request_error", { route: req.originalUrl, ip: req.ip, message: err && err.message, stack: err && err.stack });
   if (res.headersSent) return;
+  if (err && (err.status === 413 || err.statusCode === 413)) return res.status(413).json({ error: "too_large" });
+  if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "bad_json" });
   res.status(500).json({ error: "server" });
 });
 

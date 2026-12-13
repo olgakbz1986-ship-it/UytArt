@@ -1,4 +1,13 @@
 {
+  "limits": {
+    "uploadBytes": 104857600,
+    "requestBytes": 115343360
+  },
+  "previewFormats": {
+    "image": ["png", "jpg", "jpeg"],
+    "video": ["mp4", "webm"],
+    "3d": ["stl", "3mf", "obj"]
+  },
   "types": {
     "site": {
       "label": "Сайт / шаблон",

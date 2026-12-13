@@ -8,4 +8,6 @@ module.exports = {
   formats,
   categories: catalog.categories,
   types: catalog.types,
+  previewFormats: catalog.previewFormats,
+  limits: catalog.limits,
 };

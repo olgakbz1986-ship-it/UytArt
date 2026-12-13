@@ -4,6 +4,9 @@
 import digitalCatalog from "../../shared/digital-catalog.json";
 
 export type DigitalProductType = keyof typeof digitalCatalog.types;
+export const DIGITAL_UPLOAD_LIMIT_BYTES = digitalCatalog.limits.uploadBytes;
+export const DIGITAL_REQUEST_LIMIT_BYTES = digitalCatalog.limits.requestBytes;
+export const PREVIEW_FILE_FORMATS = digitalCatalog.previewFormats;
 export type LicenseType = "personal" | "commercial" | "resell";
 export type DigitalProductStatus = "published" | "archived" | "draft";
 
