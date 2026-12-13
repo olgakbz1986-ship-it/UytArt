@@ -156,8 +156,10 @@ function mount(app, { guard, softGuard, db }) {
                 : value !== undefined && value !== null;
           if (!present) return res.status(400).json({ error: `required_${field}` });
         }
-        if (typeof b.fileUrl !== "string" || !storage.hasDigitalFile(b.fileUrl, typeConfig.allowedExtensions)) {
-          return res.status(400).json({ error: "product_file_required" });
+        if (typeConfig.fileRequired !== false) {
+          if (typeof b.fileUrl !== "string" || !storage.hasDigitalFile(b.fileUrl, typeConfig.allowedExtensions)) {
+            return res.status(400).json({ error: "product_file_required" });
+          }
         }
         const previewMode = b.previewMode || typeConfig.defaultPreviewMode;
         if (!typeConfig.previewModes.includes(previewMode)) return res.status(400).json({ error: "bad_preview_mode" });
@@ -245,7 +247,9 @@ function mount(app, { guard, softGuard, db }) {
                   : value !== undefined && value !== null;
             if (!present) { failure = `required_${field}`; return; }
           }
-          if (!storage.hasDigitalFile(merged.fileUrl, typeConfig.allowedExtensions)) { failure = "product_file_required"; return; }
+          if (typeConfig.fileRequired !== false) {
+            if (!storage.hasDigitalFile(merged.fileUrl, typeConfig.allowedExtensions)) { failure = "product_file_required"; return; }
+          }
           const previewMode = merged.previewMode || typeConfig.defaultPreviewMode;
           if (!typeConfig.previewModes.includes(previewMode)) { failure = "bad_preview_mode"; return; }
           if (previewMode === "demo") {
