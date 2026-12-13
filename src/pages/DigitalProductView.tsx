@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import { useAppStore } from "../lib/store";
 import type { DigitalProduct } from "../types/digital";
 import { Btn } from "../components/ui";
 import { ProductViewCore } from "../components/ProductViewCore";
@@ -9,7 +8,6 @@ export function DigitalProductView() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const testDriveRef = useRef<HTMLDivElement | null>(null);
-  const session = useAppStore((s) => s.session);
   const [product, setProduct] = useState<DigitalProduct | null>(null);
   const [loading, setLoading] = useState(true);
   const [purchased, setPurchased] = useState(false);
@@ -21,41 +19,50 @@ export function DigitalProductView() {
     const _fetchTimer = setTimeout(() => {
       if (!id) return;
       setLoading(true);
-      fetch(`/api/digital/products/${id}`)
+      fetch(`/api/digital/products/${encodeURIComponent(id)}`, { credentials: "include" })
         .then((r) => r.json())
         .then((data) => {
-          if (data.product) setProduct(data.product);
+          if (data.product) {
+            setProduct(data.product);
+            setPurchased(!!data.hasAccess);
+          }
           setLoading(false);
         })
-        .catch(() => setLoading(false));
+        .catch((error) => {
+          console.error("[digital view] product loading failed", { id, error });
+          setLoading(false);
+        });
     }, 0);
   }, [id]);
-
-  useEffect(() => {
-    if (!id || !session?.userId) return;
-    fetch("/api/digital/my/purchases")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.purchases) {
-          const found = data.purchases.find((p: any) => p.productId === id);
-          setPurchased(!!found);
-        }
-      })
-      .catch(() => {});
-  }, [id, session?.userId]);
 
   const handlePurchase = async () => {
     if (!id) return;
     const res = await fetch(`/api/digital/${id}/purchase`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify({}),
     });
     if (res.ok) {
       setPurchased(true);
-      alert("Покупка успешна!");
+      alert("Доступ активирован.");
     } else {
-      alert("Ошибка покупки");
+      const data = await res.json().catch(() => null);
+      alert(`Не удалось оформить покупку (${res.status}: ${data?.error || "unknown"}).`);
+    }
+  };
+  const handleDownload = async () => {
+    if (!id) return;
+    try {
+      const response = await fetch(`/api/digital/${encodeURIComponent(id)}/download`, { credentials: "include" });
+      const data = await response.json();
+      if (!response.ok || !data.downloadUrl) {
+        throw new Error(`${response.status}: ${data.error || "download_failed"}`);
+      }
+      window.location.assign(new URL(data.downloadUrl, window.location.origin).toString());
+    } catch (error) {
+      console.error("[digital view] download failed", { id, error });
+      alert(error instanceof Error ? `Не удалось скачать файл (${error.message}).` : "Не удалось скачать файл.");
     }
   };
 
@@ -67,11 +74,12 @@ export function DigitalProductView() {
       const res = await fetch(`/api/digital/${id}/test-drive`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ input: testDriveInput }),
       });
       const data = await res.json();
       if (res.ok) {
-        setTestDriveResult(data.output || "Тест выполнен");
+        setTestDriveResult(data.result || "Тест выполнен");
       } else {
         setTestDriveResult(`Ошибка: ${data.error || "лимит исчерпан"}`);
       }
@@ -92,9 +100,9 @@ export function DigitalProductView() {
   if (loading) return <div className="max-w-[1280px] mx-auto px-4 py-16">Загрузка...</div>;
   if (!product) return <div className="max-w-[1280px] mx-auto px-4 py-16">Товар не найден</div>;
 
-  const isPrompt = product.type === "prompt";
-  const isAgent = product.type === "agent";
-  const showTestDrive = (isPrompt || isAgent) && !purchased;
+  const showTestDrive = ["prompt", "agent", "skill"].includes(product.type) && !purchased;
+  const previewMode = product.previewMode || "image";
+  const previewType: "image" | "video" | "3d" | "demo" = previewMode === "3d" ? "3d" : previewMode === "demo" ? "demo" : previewMode === "video" ? "video" : "image";
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
@@ -103,13 +111,13 @@ export function DigitalProductView() {
       <ProductViewCore
         name={product.title}
         price={product.price}
-        media={product.previewUrl ? [{ type: "image" as const, url: product.previewUrl }] : []}
+        media={product.previewUrl ? [{ type: previewType, url: product.previewUrl }] : []}
         description={product.description}
         categoryName={product.type}
         kind="digital"
         digitalMeta={{
           previewUrl: product.previewUrl,
-          previewMode: (product as any).previewMode,
+          previewMode,
           testDriveLimit: product.testDriveLimit,
           version: product.version,
           licenseType: product.licenseType,
@@ -117,7 +125,7 @@ export function DigitalProductView() {
         interactive={true}
         purchased={purchased}
         onPurchase={handlePurchase}
-        onDownload={() => window.open(`/api/digital/${id}/download`, "_blank")}
+        onDownload={handleDownload}
         onTestDrive={() => {
           testDriveRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
           const ta = testDriveRef.current?.querySelector("textarea");

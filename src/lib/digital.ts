@@ -33,10 +33,12 @@ interface DigitalState {
   testDrives: Record<string, number>;
 
   /* --- продавец: создание / редактирование / версии / архив --- */
-  createProduct: (p: Omit<DigitalProduct, "id" | "ownerId" | "stats" | "createdAt" | "updatedAt" | "status"> & Partial<Pick<DigitalProduct, "status">>) => DigitalProduct | null;
+  createProduct: (p: Omit<DigitalProduct, "id" | "ownerId" | "stats" | "createdAt" | "updatedAt" | "status"> & Partial<Pick<DigitalProduct, "status">> & { id?: string }) => DigitalProduct | null;
   updateProduct: (id: string, patch: Partial<DigitalProduct>) => boolean;
+  upsertLocalProduct: (product: DigitalProduct) => void;
+  persistProduct: (product: DigitalProduct) => Promise<DigitalProduct>;
   archiveProduct: (id: string) => boolean;
-  removeProduct: (id: string) => boolean;
+  removeProduct: (id: string) => Promise<boolean>;
   addVersion: (id: string, version: string, fileUrl: string) => boolean;
 
   /* --- покупатель: покупка и доступ --- */
@@ -72,7 +74,7 @@ export const useDigitalStore = create<DigitalState>()(
         if (!session || session.role !== "seller") return null;
         const p: DigitalProduct = {
           ...input,
-          id: uid("dp"),
+          id: input.id || uid("dp"),
           ownerId: session.userId,
           stats: { downloads: 0, revenue: 0, rating: 0, salesCount: 0 },
           status: input.status || "draft",  // по умолчанию черновик, как в физическом мастере
@@ -82,11 +84,6 @@ export const useDigitalStore = create<DigitalState>()(
         set((s) => ({ products: [p, ...s.products] }));
         /* регистрируем версию 1.0 в истории */
         set((s) => ({ versions: [{ id: uid("pv"), productId: p.id, version: p.version, fileUrl: p.fileUrl, releasedAt: nowIso() }, ...s.versions] }));
-        /* асинхронно сохраняем на сервер (приватный файл уже загружен мастером) */
-        fetch("/api/digital/products", {
-          method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-          body: JSON.stringify(p),
-        }).catch(() => { /* офлайн-режим: данные останутся в persist-сторе */ });
         return p;
       },
 
@@ -101,21 +98,53 @@ export const useDigitalStore = create<DigitalState>()(
         const clean = { ...patch };
         for (const k of forbidden) delete (clean as Record<string, unknown>)[k as string];
         set((s) => ({ products: s.products.map((x) => (x.id === id ? { ...x, ...clean, updatedAt: nowIso() } : x)) }));
-        /* PATCH только для товаров, которые уже есть на сервере (не локальные черновики) */
-        if (prod.status !== "draft") {
-          fetch(`/api/digital/products/${id}`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
-            body: JSON.stringify(clean),
-          }).catch(() => undefined);
-        }
         return true;
       },
 
-      archiveProduct: (id) => get().updateProduct(id, { status: "archived" }),
-      removeProduct: (id) => {
+      upsertLocalProduct: (product) => set((state) => ({
+        products: state.products.some((item) => item.id === product.id)
+          ? state.products.map((item) => item.id === product.id ? product : item)
+          : [product, ...state.products],
+      })),
+
+      persistProduct: async (product) => {
+        const response = await fetch("/api/digital/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(product),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.product) {
+          throw new DigitalProductApiError(response.status, data?.error || "invalid_response");
+        }
+        get().upsertLocalProduct(data.product as DigitalProduct);
+        return data.product as DigitalProduct;
+      },
+
+      archiveProduct: (id) => {
+        const product = get().products.find((item) => item.id === id);
+        if (!product || !get().updateProduct(id, { status: "archived" })) return false;
+        fetch(`/api/digital/products/${encodeURIComponent(id)}?action=archive`, {
+          method: "DELETE",
+          credentials: "include",
+        }).then(async (response) => {
+          if (!response.ok) throw new Error(`archive failed: ${response.status}`);
+        }).catch((error) => console.error("[digital archive] request failed", { id, error }));
+        return true;
+      },
+      removeProduct: async (id) => {
         const s = get();
         const p = s.products.find((x) => x.id === id);
         if (!p) return false;
+        const response = await fetch(`/api/digital/products/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          credentials: "include",
+        });
+        if (!response.ok && response.status !== 404) {
+          const data = await response.json().catch(() => null);
+          throw new DigitalProductApiError(response.status, data?.error || "delete_failed");
+        }
         set((state) => ({ products: state.products.filter((x) => x.id !== id) }));
         return true;
       },
@@ -235,6 +264,14 @@ export const useDigitalStore = create<DigitalState>()(
         return sub;
       },
 
+      cancelAutoRenew: (subId) => {
+        const subscription = get().subscriptions.find((item) => item.id === subId);
+        if (!subscription) return;
+        set((state) => ({
+          subscriptions: state.subscriptions.map((item) => item.id === subId ? { ...item, autoRenew: false } : item),
+        }));
+      },
+
       renewSubscription: (subId) => {
         const st = get();
         const sub = st.subscriptions.find((x) => x.id === subId);
@@ -324,6 +361,13 @@ export const useDigitalStore = create<DigitalState>()(
     { name: "quantiform-digital-v1" }
   )
 );
+
+export class DigitalProductApiError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(`Digital product API error (${status}: ${code})`);
+    this.name = "DigitalProductApiError";
+  }
+}
 
 /** helper: все покупки продукта (для рассылки об обновлениях) */
 function s_purchasesOf(productId: string): DigitalPurchase[] {

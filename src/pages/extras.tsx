@@ -8,7 +8,7 @@ import { DIGITAL_TYPE_META, type DigitalProductType } from "../types/digital";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer,
 } from "recharts";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PasswordInput } from "../components/PasswordInput";
 import { CategoryMultiPicker } from "../components/CategoryPicker";
 import { useSearchParams,  Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -1346,6 +1346,17 @@ export function SellerDashboardPage() {
   const digitalProducts = useMemo(() => allDigitalProducts.filter((p) => p.ownerId === user?.userId), [allDigitalProducts, user?.userId]);
   const _digitalPurchasesAll = useDigitalStore((s) => s.purchases);
   const archiveDigitalProduct = useDigitalStore((s) => s.archiveProduct);
+  const removeDigitalProduct = useDigitalStore((s) => s.removeProduct);
+  useEffect(() => {
+    if (!user?.userId) return;
+    fetch(`/api/digital/products?ownerId=${encodeURIComponent(user.userId)}`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(`seller products failed: ${response.status} ${data.error || ""}`);
+        useDigitalStore.getState().mergeFromServer({ products: data.products || [] }, true);
+      })
+      .catch((error) => console.error("[digital seller] product synchronization failed", { ownerId: user.userId, error }));
+  }, [user?.userId]);
   const allOrders = useAppStore((s) => s.orders);
   const advanceStatus = useAppStore((s) => s.advanceStatus);
   const myOrders = allOrders.filter((o) => o.items.some((i) => i.productId.startsWith("sp-")));
@@ -1795,7 +1806,14 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                         </div>
                         <button onClick={() => window.location.hash = "/seller/digital/" + p.id + "/edit"} className="text-[12px] font-semibold text-accent hover:text-accent-deep cursor-pointer transition-colors">Изменить</button>
                         <button onClick={() => archiveDigitalProduct(p.id)} className="text-[12px] font-semibold text-ink-soft hover:text-ink cursor-pointer transition-colors">Архив</button>
-                        <button onClick={() => { if (confirm("Удалить цифровой товар безвозвратно?")) { useDigitalStore.getState().removeProduct(p.id); } }} className="w-9 h-9 rounded-[10px] flex items-center justify-center text-ink-mute hover:text-error hover:bg-error-soft cursor-pointer transition-colors" title="Удалить"><X size={16} /></button>
+                        <button onClick={async () => {
+                          if (!confirm("Удалить цифровой товар безвозвратно?")) return;
+                          try { await removeDigitalProduct(p.id); }
+                          catch (error) {
+                            console.error("[digital seller] product deletion failed", { id: p.id, error });
+                            alert(error instanceof Error ? error.message : "Не удалось удалить цифровой товар.");
+                          }
+                        }} className="w-9 h-9 rounded-[10px] flex items-center justify-center text-ink-mute hover:text-error hover:bg-error-soft cursor-pointer transition-colors" title="Удалить"><X size={16} /></button>
                       </div>
                     );
                   })}

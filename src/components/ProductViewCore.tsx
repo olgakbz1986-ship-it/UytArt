@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ShoppingBag, Heart, MessageSquare, Star, MapPin , Building2, Truck, PackageCheck, Wrench, ShieldCheck } from "lucide-react";
 import { SellerAboutModal } from "./SellerAboutModal";
 import { SpecSections } from "./SpecSections";
+import { Model3DViewer } from "./Model3DViewer";
 
 /* ЭТАП 2 (п.3): контракт ответа серверного калькулятора логистики
    GET /api/products/:id/logistics (server/index.cjs) совпадает с типом
@@ -10,7 +11,7 @@ import { SpecSections } from "./SpecSections";
 export interface ProductViewCoreProps {
   name: string;
   price: number;
-  media: { type: "image" | "video"; url: string }[];
+  media: { type: "image" | "video" | "3d" | "demo"; url: string }[];
   description: string;
   categoryName: string;
   manufacturer?: string;
@@ -77,9 +78,9 @@ export function ProductViewCore(p: ProductViewCoreProps) {
   
   // Для цифровых товаров используем previewUrl как главное медиа, если media пусто
   const displayMedia = p.kind === "digital" && p.digitalMeta?.previewUrl && (!p.media || p.media.length === 0)
-    ? [{ type: "image" as const, url: p.digitalMeta.previewUrl, name: "preview" }]
+    ? [{ type: p.digitalMeta.previewMode || "image", url: p.digitalMeta.previewUrl, name: "preview" }]
     : (p.media || []);
-  const media = p.media && displayMedia.length ? p.media : [];
+  const media = displayMedia;
   const main = media[mainIdx] || media[0];
 
   return (
@@ -92,6 +93,10 @@ export function ProductViewCore(p: ProductViewCoreProps) {
             {main ? (
               main.type === "video" ? (
                 <video src={main.url} className="w-full h-full object-cover" muted controls={p.interactive} />
+              ) : main.type === "3d" ? (
+                <Model3DViewer url={main.url} className="w-full h-full" />
+              ) : main.type === "demo" ? (
+                <iframe src={main.url} title={`${p.name} demo`} className="w-full h-full border-0" sandbox="allow-forms allow-scripts" referrerPolicy="no-referrer" loading="lazy" />
               ) : (
                 <img src={main.url} alt={p.name} className="w-full h-full object-cover" />
               )
@@ -105,7 +110,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
               {media.map((m, i) => (
                 <button key={i} type="button" onClick={() => setMainIdx(i)}
                   className={`w-16 h-16 rounded-lg overflow-hidden border-2 cursor-pointer ${i === mainIdx ? "border-accent" : "border-transparent opacity-70 hover:opacity-100"}`}>
-                  {m.type === "video" ? <video src={m.url} className="w-full h-full object-cover" muted /> : <img src={m.url} className="w-full h-full object-cover" alt="" />}
+                  {m.type === "video" ? <video src={m.url} className="w-full h-full object-cover" muted /> : m.type === "image" ? <img src={m.url} className="w-full h-full object-cover" alt="" /> : <span className="w-full h-full flex items-center justify-center bg-dark text-cream text-xs">{m.type === "3d" ? "3D" : "Демо"}</span>}
                 </button>
               ))}
             </div>
@@ -126,12 +131,16 @@ export function ProductViewCore(p: ProductViewCoreProps) {
 
           <div className="flex gap-2 mb-3">
                         {p.kind === "digital" && p.digitalMeta?.testDriveLimit > 0 && (
-              <button type="button" className="flex-1 h-11 rounded-[10px] border-2 border-accent text-accent font-bold flex items-center justify-center gap-2 hover:bg-accent/5 cursor-pointer">
+              <button type="button" onClick={p.onTestDrive} className="flex-1 h-11 rounded-[10px] border-2 border-accent text-accent font-bold flex items-center justify-center gap-2 hover:bg-accent/5 cursor-pointer">
                 🎮 Тест-драйв
               </button>
             )}
-            <button type="button" disabled={!p.interactive} className="flex-1 h-11 rounded-[10px] bg-accent text-ink font-bold flex items-center justify-center gap-2 disabled:opacity-90 cursor-pointer">
-              {p.kind === "digital" ? <><ShoppingBag size={17} /> Купить и скачать</> : <><ShoppingBag size={17} /> В корзину</>}
+            <button type="button" disabled={!p.interactive} onClick={() => {
+              if (p.kind !== "digital") return;
+              if (p.purchased) p.onDownload?.();
+              else p.onPurchase?.();
+            }} className="flex-1 h-11 rounded-[10px] bg-accent text-ink font-bold flex items-center justify-center gap-2 disabled:opacity-90 cursor-pointer">
+              {p.kind === "digital" ? <><ShoppingBag size={17} /> {p.purchased ? "Скачать файл" : "Купить и скачать"}</> : <><ShoppingBag size={17} /> В корзину</>}
             </button>
             <button type="button" disabled={!p.interactive} className="w-11 h-11 rounded-[10px] border border-line flex items-center justify-center text-ink-mute">
               <Heart size={17} />

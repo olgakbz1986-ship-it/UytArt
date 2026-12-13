@@ -106,11 +106,11 @@ function mount(app, { guard, softGuard, db }) {
       if (req.query.ownerId) {
         // кабинет продавца — только свои (canMutate-логика на уровне выдачи)
         if (req.userId !== req.query.ownerId) return res.status(403).json({ error: "forbidden" });
+        list = list.filter((p) => p.ownerId === req.userId);
       } else {
         list = list.filter((p) => p.status === "published");
       }
-      // приватные поля не покидают сервер до покупки
-      const safe = list.map(publicDigitalProduct);
+      const safe = req.query.ownerId ? list : list.map(publicDigitalProduct);
       res.json({ products: safe });
     } catch (e) { console.error("[DIGITAL LIST ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -121,8 +121,10 @@ function mount(app, { guard, softGuard, db }) {
       const s = seg();
       const p = s.products.find((x) => x.id === req.params.id);
       if (!p) return res.status(404).json({ error: "not_found" });
+      const isOwner = req.userId === p.ownerId;
+      if (p.status !== "published" && !isOwner) return res.status(404).json({ error: "not_found" });
       const access = req.userId ? hasDigitalAccess(s, req.userId, p) : { ok: false };
-      const pub = publicDigitalProduct(p);
+      const pub = isOwner ? { ...p } : publicDigitalProduct(p);
       const used = req.userId ? (s.testDrives[`${req.userId}:${p.id}`]?.count || 0) : 0;
       res.json({ product: pub, hasAccess: access.ok, accessVia: access.via || null, testDrivesUsed: used, testDrivesLeft: Math.max(0, (p.testDriveLimit || 2) - used) });
     } catch (e) { console.error("[DIGITAL GET ERROR]", e); res.status(500).json({ error: "server" }); }
@@ -133,66 +135,147 @@ function mount(app, { guard, softGuard, db }) {
     try {
       if (isBlocked(req)) return res.status(423).json({ error: "ip_blocked" });
       const b = req.body || {};
-      const types = ["site", "prompt", "skill", "agent", "subscription", "3d_model"];
-      if (!types.includes(b.type)) return res.status(400).json({ error: "bad_type" });
-      if (!b.title || b.title.length < 5 || b.title.length > 100) return res.status(400).json({ error: "bad_title" });
-      if (!b.description || b.description.length < 20 || b.description.length > 2000) return res.status(400).json({ error: "bad_description" });
-      if (typeof b.price !== "number" || b.price < 0 || b.price > 1000000) return res.status(400).json({ error: "bad_price" });
-      if (!["personal", "commercial", "resell"].includes(b.licenseType)) return res.status(400).json({ error: "bad_license" });
+      if (typeof b.type !== "string" || !Object.prototype.hasOwnProperty.call(DIGITAL_CATALOG.types, b.type)) {
+        return res.status(400).json({ error: "bad_type" });
+      }
+      const typeConfig = DIGITAL_CATALOG.types[b.type];
+      const status = b.status === undefined ? "published" : b.status;
+      if (!["draft", "published"].includes(status)) return res.status(400).json({ error: "bad_status" });
+      const title = typeof b.title === "string" ? b.title.trim() : "";
+      const description = typeof b.description === "string" ? b.description.trim() : "";
+      if (status === "published") {
+        if (title.length < 5 || title.length > 100) return res.status(400).json({ error: "bad_title" });
+        if (description.length < 20 || description.length > 2000) return res.status(400).json({ error: "bad_description" });
+        if (typeof b.price !== "number" || b.price < 0 || b.price > 1000000) return res.status(400).json({ error: "bad_price" });
+        if (!["personal", "commercial", "resell"].includes(b.licenseType)) return res.status(400).json({ error: "bad_license" });
+        for (const field of typeConfig.requiredFields) {
+          const value = b[field];
+          const present = Array.isArray(value) ? value.length > 0
+            : typeof value === "string" ? value.trim().length > 0
+              : value && typeof value === "object" ? Object.keys(value).length > 0
+                : value !== undefined && value !== null;
+          if (!present) return res.status(400).json({ error: `required_${field}` });
+        }
+        if (typeof b.fileUrl !== "string" || !storage.hasDigitalFile(b.fileUrl, typeConfig.allowedExtensions)) {
+          return res.status(400).json({ error: "product_file_required" });
+        }
+        const previewMode = b.previewMode || typeConfig.defaultPreviewMode;
+        if (!typeConfig.previewModes.includes(previewMode)) return res.status(400).json({ error: "bad_preview_mode" });
+        if (previewMode === "demo") {
+          try {
+            const demo = new URL(b.demoUrl);
+            if (demo.protocol !== "https:" && demo.protocol !== "http:") throw new Error("bad_url");
+          } catch {
+            return res.status(400).json({ error: "bad_demo_url" });
+          }
+        } else if (typeof b.previewUrl !== "string" || !storage.hasPublicPreview(b.previewUrl)) {
+          return res.status(400).json({ error: "preview_required" });
+        }
+      }
+
+      const requestedId = typeof b.id === "string" && b.id.length <= 100 ? b.id : "";
+      let existing = requestedId ? seg().products.find((item) => item.id === requestedId) : null;
+      if (existing && existing.ownerId !== req.userId) {
+        return res.status(403).json({ error: "forbidden" });
+      }
       const now = new Date().toISOString();
+      const id = requestedId || "dp_" + crypto.randomUUID();
+      const allowedFields = [
+        "techStack", "demoUrl", "includesSourceCode", "systemPrompt", "exampleInputs", "exampleOutputs",
+        "targetAI", "skillFormat", "compatibleAgents", "documentation", "agentConfig", "modelProvider",
+        "requiresHosting", "monthlyTokenLimit", "billingCycle", "includedProducts", "tier", "features",
+        "platform", "gameEngine", "designApplications", "dimensions", "genre", "durationSeconds",
+        "language", "author", "pageCount", "level", "duration", "curriculum", "integrations",
+        "previewMode", "aiCover", "aiBullets", "step",
+      ];
       const product = {
-        id: "dp_" + crypto.randomUUID(),
-        ownerId: req.userId,                       // владелец фиксируется навсегда
-        type: b.type, title: b.title, description: b.description,
-        price: b.price, licenseType: b.licenseType, version: "1.0",
-        fileUrl: b.fileUrl || "", previewUrl: b.previewUrl || "",
-        stats: { downloads: 0, revenue: 0, rating: 0, salesCount: 0 },
-        testDriveLimit: typeof b.testDriveLimit === "number" ? b.testDriveLimit : 2,
-        status: "published", createdAt: now, updatedAt: now,
-        ...(b.techStack !== undefined ? { techStack: b.techStack } : {}),
-        ...(b.demoUrl !== undefined ? { demoUrl: b.demoUrl } : {}),
-        ...(b.includesSourceCode !== undefined ? { includesSourceCode: b.includesSourceCode } : {}),
-        ...(b.systemPrompt !== undefined ? { systemPrompt: b.systemPrompt } : {}),
-        ...(b.exampleInputs !== undefined ? { exampleInputs: b.exampleInputs } : {}),
-        ...(b.exampleOutputs !== undefined ? { exampleOutputs: b.exampleOutputs } : {}),
-        ...(b.targetAI !== undefined ? { targetAI: b.targetAI } : {}),
-        ...(b.skillFormat !== undefined ? { skillFormat: b.skillFormat } : {}),
-        ...(b.compatibleAgents !== undefined ? { compatibleAgents: b.compatibleAgents } : {}),
-        ...(b.documentation !== undefined ? { documentation: b.documentation } : {}),
-        ...(b.agentConfig !== undefined ? { agentConfig: b.agentConfig } : {}),
-        ...(b.modelProvider !== undefined ? { modelProvider: b.modelProvider } : {}),
-        ...(b.requiresHosting !== undefined ? { requiresHosting: b.requiresHosting } : {}),
-        ...(b.monthlyTokenLimit !== undefined ? { monthlyTokenLimit: b.monthlyTokenLimit } : {}),
-        ...(b.billingCycle !== undefined ? { billingCycle: b.billingCycle } : {}),
-        ...(b.includedProducts !== undefined ? { includedProducts: b.includedProducts } : {}),
-        ...(b.tier !== undefined ? { tier: b.tier } : {}),
-        ...(b.features !== undefined ? { features: b.features } : {}),
-        ...(b.extras || {})
+        ...(existing || {}),
+        id,
+        ownerId: existing?.ownerId || req.userId,
+        type: b.type,
+        title,
+        description,
+        price: typeof b.price === "number" ? b.price : 0,
+        licenseType: b.licenseType || typeConfig.defaultLicense,
+        version: typeof b.version === "string" && b.version ? b.version : existing?.version || "1.0",
+        fileUrl: typeof b.fileUrl === "string" ? b.fileUrl : existing?.fileUrl || "",
+        previewUrl: typeof b.previewUrl === "string" ? b.previewUrl : existing?.previewUrl || "",
+        stats: existing?.stats || { downloads: 0, revenue: 0, rating: 0, salesCount: 0 },
+        testDriveLimit: typeof b.testDriveLimit === "number" ? b.testDriveLimit : existing?.testDriveLimit || 2,
+        status,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
       };
-      writeSeg((s) => { s.products.push(product); s.versions.push({ id: crypto.randomUUID(), productId: product.id, version: "1.0", fileUrl: product.fileUrl, releasedAt: now }); });
-      res.json({ productId: product.id });
+      for (const field of allowedFields) {
+        if (b[field] !== undefined) product[field] = b[field];
+      }
+      writeSeg((s) => {
+        const index = s.products.findIndex((item) => item.id === id);
+        if (index >= 0) s.products[index] = product;
+        else s.products.push(product);
+        if (!existing) s.versions.push({ id: crypto.randomUUID(), productId: product.id, version: product.version, fileUrl: product.fileUrl, releasedAt: now });
+      });
+      res.json({ product });
     } catch (e) { console.error("[DIGITAL CREATE ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
   /* ===== редактирование (только владелец — canMutate) ===== */
   app.patch("/api/digital/products/:id", guard, async (req, res) => {
     try {
-      let updated = null, denied = false;
+      const body = req.body || {};
+      let updated = null, denied = false, failure = "";
       writeSeg((s) => {
         const p = s.products.find((x) => x.id === req.params.id);
         if (!p) return;
         if (p.ownerId !== req.userId) { denied = true; return; }   // canMutate: строгое совпадение ownerId
-        const allowed = ["title", "description", "price", "licenseType", "previewUrl", "status", "testDriveLimit", "extras"];
-        for (const k of allowed) if (req.body[k] !== undefined) {
-          if (k === "extras") Object.assign(p, req.body.extras); else p[k] = req.body[k];
+        if (body.type && body.type !== p.type) { failure = "type_immutable"; return; }
+        const merged = { ...p, ...body };
+        const typeConfig = DIGITAL_CATALOG.types[p.type];
+        if (!["draft", "published"].includes(merged.status)) { failure = "bad_status"; return; }
+        if (merged.status === "published") {
+          if (typeof merged.title !== "string" || merged.title.trim().length < 5 || merged.title.trim().length > 100) { failure = "bad_title"; return; }
+          if (typeof merged.description !== "string" || merged.description.trim().length < 20 || merged.description.trim().length > 2000) { failure = "bad_description"; return; }
+          if (typeof merged.price !== "number" || merged.price < 0 || merged.price > 1000000) { failure = "bad_price"; return; }
+          if (!["personal", "commercial", "resell"].includes(merged.licenseType)) { failure = "bad_license"; return; }
+          for (const field of typeConfig.requiredFields) {
+            const value = merged[field];
+            const present = Array.isArray(value) ? value.length > 0
+              : typeof value === "string" ? value.trim().length > 0
+                : value && typeof value === "object" ? Object.keys(value).length > 0
+                  : value !== undefined && value !== null;
+            if (!present) { failure = `required_${field}`; return; }
+          }
+          if (!storage.hasDigitalFile(merged.fileUrl, typeConfig.allowedExtensions)) { failure = "product_file_required"; return; }
+          const previewMode = merged.previewMode || typeConfig.defaultPreviewMode;
+          if (!typeConfig.previewModes.includes(previewMode)) { failure = "bad_preview_mode"; return; }
+          if (previewMode === "demo") {
+            try {
+              const demo = new URL(merged.demoUrl || merged.previewUrl);
+              if (demo.protocol !== "https:" && demo.protocol !== "http:") throw new Error("bad_url");
+            } catch { failure = "bad_demo_url"; return; }
+          } else if (!storage.hasPublicPreview(merged.previewUrl)) {
+            failure = "preview_required";
+            return;
+          }
         }
+        const allowed = [
+          "title", "description", "price", "licenseType", "version", "fileUrl", "previewUrl",
+          "previewMode", "status", "testDriveLimit", "aiCover", "aiBullets", "step",
+          "techStack", "demoUrl", "includesSourceCode", "systemPrompt", "exampleInputs", "exampleOutputs",
+          "targetAI", "skillFormat", "compatibleAgents", "documentation", "agentConfig", "modelProvider",
+          "requiresHosting", "monthlyTokenLimit", "billingCycle", "includedProducts", "tier", "features",
+          "units", "printTechnology", "supportedPlatforms", "platform", "gameEngine", "designApplications",
+          "dimensions", "genre", "durationSeconds", "audioSampleUrl", "language", "author", "pageCount",
+          "level", "duration", "curriculum", "integrations",
+        ];
+        for (const key of allowed) if (body[key] !== undefined) p[key] = body[key];
         p.updatedAt = new Date().toISOString();
         updated = p;
       });
       if (denied) { logSecurity(null, { userId: req.userId, endpoint: "PATCH /api/digital/products/" + req.params.id, productId: req.params.id, ipAddress: clientIp(req), action: "ownership_violation" }); return res.status(403).json({ error: "forbidden" }); }
+      if (failure) return res.status(400).json({ error: failure });
       if (!updated) return res.status(404).json({ error: "not_found" });
-      const pub = publicDigitalProduct(updated);
-      res.json({ product: pub });
+      res.json({ product: { ...updated } });
     } catch (e) { console.error("[DIGITAL PATCH ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
@@ -234,7 +317,9 @@ function mount(app, { guard, softGuard, db }) {
         const product = seg().products.find((item) => item.id === productId);
         if (product) type = product.type;
       }
-      if (!type || !ALLOWED_FILE_FORMATS[type]) return res.status(400).json({ error: "bad_type" });
+      if (typeof type !== "string" || !Object.prototype.hasOwnProperty.call(ALLOWED_FILE_FORMATS, type)) {
+        return res.status(400).json({ error: "bad_type" });
+      }
       const allowed = ALLOWED_FILE_FORMATS[type];
       if (!allowed.includes(ext)) {
         return res.status(400).json({ error: "bad_file_format", allowed, ext });
@@ -267,7 +352,9 @@ function mount(app, { guard, softGuard, db }) {
       const filename = body.filename || decodeFilename(req.get("x-file-name"));
       const type = req.get("x-product-type") || body.productType || req.query.type;
       if ((!base64 && !Buffer.isBuffer(req.body)) || !filename) return res.status(400).json({ error: "no_file" });
-      if (!type || !DIGITAL_CATALOG.types[type]) return res.status(400).json({ error: "bad_type" });
+      if (typeof type !== "string" || !Object.prototype.hasOwnProperty.call(DIGITAL_CATALOG.types, type)) {
+        return res.status(400).json({ error: "bad_type" });
+      }
       const ext = path.extname(String(filename)).slice(1).toLowerCase();
       const previewKind = Object.keys(DIGITAL_CATALOG.previewFormats).find((kind) =>
         DIGITAL_CATALOG.previewFormats[kind].includes(ext)
@@ -295,7 +382,10 @@ function mount(app, { guard, softGuard, db }) {
         logSecurity(null, { userId: req.userId, endpoint: "GET /api/digital/:id/download", productId: p.id, ipAddress: clientIp(req), action: "access_denied" });
         return res.status(403).json({ error: "no_access" });
       }
-      if (!p.fileUrl) return res.status(409).json({ error: "file_not_uploaded" });
+      const typeConfig = DIGITAL_CATALOG.types[p.type];
+      if (!p.fileUrl || !typeConfig || !storage.hasDigitalFile(p.fileUrl, typeConfig.allowedExtensions)) {
+        return res.status(409).json({ error: "file_not_uploaded" });
+      }
       let url = "";
       writeSeg((x) => {
         const rec = x.purchases.find((pp) => pp.userId === req.userId && pp.productId === p.id);
@@ -340,13 +430,13 @@ function mount(app, { guard, softGuard, db }) {
     } catch (e) { console.error("[DIGITAL CONTENT ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
-  /* ===== тест-драйв (промты и агенты): лимит 2 на пару + rate limit 5/час/IP ===== */
+  /* ===== тест-драйв (промты, скиллы и агенты): лимит на товар + rate limit 5/час/IP ===== */
   app.post("/api/digital/:id/test-drive", guard, async (req, res) => {
     try {
       if (isBlocked(req)) return res.status(423).json({ error: "ip_blocked" });
       const s = seg();
       const p = s.products.find((x) => x.id === req.params.id);
-      if (!p || !["prompt", "agent"].includes(p.type)) return res.status(400).json({ error: "test_drive_unavailable" });
+      if (!p || !["prompt", "agent", "skill"].includes(p.type)) return res.status(400).json({ error: "test_drive_unavailable" });
       // rate limit: 5 попыток в час с IP
       const key = `${req.userId}:${p.id}`;
       const ipKey = `ip:${clientIp(req)}`;
@@ -368,7 +458,9 @@ function mount(app, { guard, softGuard, db }) {
       const input = String(req.body.input || "").slice(0, 500);
       const result = p.type === "prompt"
         ? `[тест-драйв промта · ${p.targetAI}] Пример ответа на «${input}»: тёплая палитра, натуральные материалы, компактная мебель. Полный результат — после покупки.`
-        : `[тест-драйв агента · ${p.modelProvider}] Агент получил «${input}» → шаг 1: анализ, шаг 2: подготовка ответа. Полная конфигурация — после покупки.`;
+        : p.type === "skill"
+          ? `[демо скилла · ${p.skillFormat}] Скилл получил «${input}». ${p.documentation || "Полная интеграция и файлы доступны после покупки."}`
+          : `[тест-драйв агента · ${p.modelProvider}] Агент получил «${input}» → шаг 1: анализ, шаг 2: подготовка ответа. Полная конфигурация — после покупки.`;
       res.json({ result, attemptsLeft: Math.max(0, (p.testDriveLimit || 2) - td.count) });
     } catch (e) { console.error("[DIGITAL TESTDRIVE ERROR]", e); res.status(500).json({ error: "server" }); }
   });
@@ -376,6 +468,9 @@ function mount(app, { guard, softGuard, db }) {
   /* ===== покупка (эмуляция успешной оплаты) ===== */
   app.post("/api/digital/:id/purchase", guard, async (req, res) => {
     try {
+      if (process.env.NODE_ENV === "production" || process.env.DIGITAL_PAYMENT_MOCK !== "true") {
+        return res.status(503).json({ error: "payment_provider_unconfigured" });
+      }
       const s = seg();
       const p = s.products.find((x) => x.id === req.params.id);
       if (!p) return res.status(404).json({ error: "not_found" });

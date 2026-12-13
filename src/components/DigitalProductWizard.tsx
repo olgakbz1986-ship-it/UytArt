@@ -17,7 +17,7 @@
    свайп (touch-жесты), кнопки Назад/Далее, индикатор «Шаг N из 5».
    ============================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDigitalStore } from "../lib/digital";
+import { DigitalProductApiError, useDigitalStore } from "../lib/digital";
 import { useAppStore } from "../lib/store";
 import type {
   DigitalProduct, DigitalProductType, LicenseType, TargetAIModel, SkillFormat,
@@ -60,6 +60,14 @@ export const emptyDraft = () => ({
   /* skill */ skillFormat: "json" as SkillFormat, compatibleAgents: "", documentation: "",
   /* agent */ agentConfig: "{}", modelProvider: "openai" as ModelProvider, requiresHosting: false, monthlyTokenLimit: 1000000,
   /* subscription */ billingCycle: "monthly" as BillingCycle, includedProducts: "", tier: "basic" as SubscriptionTier, features: "",
+  /* 3D */ units: "mm", printTechnology: "",
+  /* software */ supportedPlatforms: "",
+  /* game */ platform: "", gameEngine: "",
+  /* graphics */ designApplications: "", dimensions: "",
+  /* music */ genre: "", durationSeconds: "",
+  /* book */ language: "ru", author: "", pageCount: "",
+  /* course */ level: "beginner", courseDuration: "", curriculum: "",
+  /* ecosystem */ integrations: "",
 });
 type Draft = ReturnType<typeof emptyDraft>;
 
@@ -79,7 +87,7 @@ export function buildDigitalPayload(d: any) {
     const base: Partial<DigitalProduct> & Record<string, unknown> = {
       type: d.type as DigitalProductType, title: d.title.trim(), description: d.description.trim(),
       price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
-      fileUrl: d.fileUrl, previewUrl: d.previewUrl, testDriveLimit: Number(d.testDriveLimit) || 2,
+      fileUrl: d.fileUrl, previewUrl: d.previewUrl, previewMode: d.previewMode, testDriveLimit: Number(d.testDriveLimit) || 2,
       aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
       step: d.step ?? 1,
     };
@@ -88,6 +96,14 @@ export function buildDigitalPayload(d: any) {
     if (d.type === "skill") Object.assign(base, { skillFormat: d.skillFormat, compatibleAgents: splitList(d.compatibleAgents), documentation: d.documentation });
     if (d.type === "agent") Object.assign(base, { agentConfig: safeJson(d.agentConfig), modelProvider: d.modelProvider, requiresHosting: d.requiresHosting, monthlyTokenLimit: Number(d.monthlyTokenLimit) || 0 });
     if (d.type === "subscription") Object.assign(base, { billingCycle: d.billingCycle, includedProducts: splitList(d.includedProducts), tier: d.tier, features: d.features.split("\n").map((x: string) => x.trim()).filter(Boolean) });
+    if (d.type === "3d_model") Object.assign(base, { units: d.units, printTechnology: d.printTechnology });
+    if (d.type === "software") Object.assign(base, { techStack: splitList(d.techStack), supportedPlatforms: splitList(d.supportedPlatforms) });
+    if (d.type === "game") Object.assign(base, { platform: d.platform.trim(), gameEngine: d.gameEngine.trim() || undefined });
+    if (d.type === "graphics") Object.assign(base, { designApplications: splitList(d.designApplications), dimensions: d.dimensions.trim() || undefined });
+    if (d.type === "music") Object.assign(base, { genre: d.genre.trim(), durationSeconds: Number(d.durationSeconds) || undefined });
+    if (d.type === "book") Object.assign(base, { language: d.language.trim(), author: d.author.trim() || undefined, pageCount: Number(d.pageCount) || undefined });
+    if (d.type === "course") Object.assign(base, { level: d.level, duration: d.courseDuration.trim() || undefined, curriculum: d.curriculum.split("\n").map((x: string) => x.trim()).filter(Boolean) });
+    if (d.type === "ecosystem") Object.assign(base, { integrations: splitList(d.integrations) });
   return base;
 }
 
@@ -192,6 +208,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
 
   const setDemoUrl = (url: string) => {
     set("previewUrl", url.trim());
+    set("demoUrl", url.trim());
     set("previewMode", "demo");
     set("previewName", url.trim() ? "Демо-ссылка" : "");
   };
@@ -263,7 +280,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
           {showTypeFields && d.type === "site" && (
             <div className="space-y-4 max-w-[560px]">
               <Field label="Технологии (через запятую)"><input className="field" value={d.techStack} onChange={(e) => set("techStack", e.target.value)} placeholder="React, Tailwind, Vite" /></Field>
-              <Field label="Ссылка на живое демо"><input className="field" type="url" inputMode="url" value={d.demoUrl} onChange={(e) => set("demoUrl", e.target.value)} placeholder="https://demo.example.ru" /></Field>
+              <Field label="Ссылка на живое демо"><input className="field" type="url" inputMode="url" value={d.demoUrl} onChange={(e) => setDemoUrl(e.target.value)} placeholder="https://demo.example.ru" /></Field>
               <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer min-h-[44px]">
                 <input type="checkbox" checked={d.includesSourceCode} onChange={(e) => set("includesSourceCode", e.target.checked)} className="w-4 h-4" />
                 Включить исходный код в архив
@@ -316,6 +333,55 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               <Field label="Возможности (по одной на строку)"><textarea className="field min-h-[100px]" value={d.features} onChange={(e) => set("features", e.target.value)} /></Field>
             </div>
           )}
+          {showTypeFields && d.type === "3d_model" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Единицы измерения"><select className="field" value={d.units} onChange={(e) => set("units", e.target.value)}><option value="mm">Миллиметры</option><option value="cm">Сантиметры</option><option value="m">Метры</option><option value="in">Дюймы</option></select></Field>
+              <Field label="Технология печати"><input className="field" value={d.printTechnology} onChange={(e) => set("printTechnology", e.target.value)} placeholder="FDM, SLA, SLS…" /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "software" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Технологии (через запятую)" required><input className="field" value={d.techStack} onChange={(e) => set("techStack", e.target.value)} placeholder="TypeScript, Node.js" /></Field>
+              <Field label="Поддерживаемые платформы (через запятую)"><input className="field" value={d.supportedPlatforms} onChange={(e) => set("supportedPlatforms", e.target.value)} placeholder="Windows, macOS, Linux" /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "game" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Платформа" required><input className="field" value={d.platform} onChange={(e) => set("platform", e.target.value)} placeholder="PC, Android, Web" /></Field>
+              <Field label="Игровой движок"><input className="field" value={d.gameEngine} onChange={(e) => set("gameEngine", e.target.value)} placeholder="Unity, Godot, Unreal Engine" /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "graphics" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Программы (через запятую)" required><input className="field" value={d.designApplications} onChange={(e) => set("designApplications", e.target.value)} placeholder="Figma, Photoshop, Illustrator" /></Field>
+              <Field label="Размеры / разрешение"><input className="field" value={d.dimensions} onChange={(e) => set("dimensions", e.target.value)} placeholder="1920 × 1080 px" /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "music" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Жанр" required><input className="field" value={d.genre} onChange={(e) => set("genre", e.target.value)} placeholder="Ambient, orchestral…" /></Field>
+              <Field label="Длительность, секунд"><input className="field" type="number" min={0} value={d.durationSeconds} onChange={(e) => set("durationSeconds", e.target.value)} /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "book" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Язык" required><input className="field" value={d.language} onChange={(e) => set("language", e.target.value)} placeholder="ru, en…" /></Field>
+              <Field label="Автор"><input className="field" value={d.author} onChange={(e) => set("author", e.target.value)} /></Field>
+              <Field label="Количество страниц"><input className="field" type="number" min={1} value={d.pageCount} onChange={(e) => set("pageCount", e.target.value)} /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "course" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Уровень" required><select className="field" value={d.level} onChange={(e) => set("level", e.target.value)}><option value="beginner">Начальный</option><option value="intermediate">Средний</option><option value="advanced">Продвинутый</option></select></Field>
+              <Field label="Продолжительность"><input className="field" value={d.courseDuration} onChange={(e) => set("courseDuration", e.target.value)} placeholder="6 часов" /></Field>
+              <Field label="Программа (по одному пункту на строку)"><textarea className="field min-h-[100px]" value={d.curriculum} onChange={(e) => set("curriculum", e.target.value)} /></Field>
+            </div>
+          )}
+          {showTypeFields && d.type === "ecosystem" && (
+            <div className="space-y-4 max-w-[560px]">
+              <Field label="Интеграции (через запятую)" required><input className="field" value={d.integrations} onChange={(e) => set("integrations", e.target.value)} placeholder="CRM, Telegram, Google Sheets" /></Field>
+            </div>
+          )}
           {showTypeFields && !d.type && <p className="text-[13px] text-ink-mute">Сначала выберите тип продукта (шаг 1).</p>}
 
     </>
@@ -323,8 +389,10 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
 }
 
 export function DigitalProductWizard({ open, editId, onClose }: Props) {
-  const createProduct = useDigitalStore((s) => s.createProduct);
-  const updateProduct = useDigitalStore((s) => s.updateProduct);
+  const session = useAppStore((s) => s.session);
+  const upsertLocalProduct = useDigitalStore((s) => s.upsertLocalProduct);
+  const persistProduct = useDigitalStore((s) => s.persistProduct);
+  const removeProduct = useDigitalStore((s) => s.removeProduct);
   const allProducts = useDigitalStore((s) => s.products);
   const editing = useMemo(() => (editId ? allProducts.find((p) => p.id === editId) || null : null), [editId, allProducts]);
 
@@ -334,9 +402,13 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const [d, setD] = useState<Draft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const touchX = useRef<number | null>(null);
   const autoSaveTimerRef = useRef<number | null>(null);
   const draftRef = useRef(d);
+  const draftIdRef = useRef<string | null>(null);
+  const persistCurrentRef = useRef<((status: "draft" | "published") => Promise<{ product: DigitalProduct; synced: boolean }>) | null>(null);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
 
   /* Обновляем draftRef при каждом изменении d */
@@ -352,6 +424,9 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       const t = setTimeout(() => {
         if (step !== 1) setStep(1);
         if (errors.length > 0) setErrors([]);
+        draftIdRef.current = null;
+        setDraftId(null);
+        setSaveError("");
       }, 0);
       return () => clearTimeout(t);
     }
@@ -361,6 +436,8 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       if (open && editing) {
         const e = editing as unknown as Record<string, any>;
         if (e.step && typeof e.step === "number") setStep(e.step);
+        draftIdRef.current = editing.id;
+        setDraftId(editing.id);
         setD({
           ...emptyDraft(),
           type: editing.type, title: editing.title, description: editing.description,
@@ -376,40 +453,80 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           requiresHosting: !!e.requiresHosting, monthlyTokenLimit: e.monthlyTokenLimit ?? 1000000,
           billingCycle: e.billingCycle || "monthly", includedProducts: (e.includedProducts || []).join(", "),
           tier: e.tier || "basic", features: (e.features || []).join("\n"),
+          units: e.units || "mm", printTechnology: e.printTechnology || "",
+          supportedPlatforms: (e.supportedPlatforms || []).join(", "),
+          platform: e.platform || "", gameEngine: e.gameEngine || "",
+          designApplications: (e.designApplications || []).join(", "), dimensions: e.dimensions || "",
+          genre: e.genre || "", durationSeconds: e.durationSeconds ? String(e.durationSeconds) : "",
+          language: e.language || "ru", author: e.author || "", pageCount: e.pageCount ? String(e.pageCount) : "",
+          level: e.level || "beginner", courseDuration: e.duration || "",
+          curriculum: (e.curriculum || []).join("\n"), integrations: (e.integrations || []).join(", "),
         });
       }
-      if (open && !editing) setD(emptyDraft());
+      if (open && !editing) {
+        draftIdRef.current = null;
+        setDraftId(null);
+        setStep(1);
+        setD(emptyDraft());
+      }
     }, 0);
     return () => clearTimeout(t2);
-  }, [open, editId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, editId, editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Автосохранение черновика по эталону (10i-3d) */
-  const autoSaveDraft = () => {
-    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    autoSaveTimerRef.current = window.setTimeout(() => {
-      const currentDraft = draftRef.current;
-      if (currentDraft.type || currentDraft.title.trim() || currentDraft.description.trim() || currentDraft.fileUrl) {
-        const base = buildDigitalPayload({ ...currentDraft, step });
-        if (editing) {
-          updateProduct(editing.id, { ...base, status: "draft" } as Partial<DigitalProduct>);
-        } else if (draftId) {
-          updateProduct(draftId, { ...base, status: "draft" } as Partial<DigitalProduct>);
-        } else {
-          const p = createProduct({ ...base, status: "draft" } as Parameters<typeof createProduct>[0]);
-          if (p) setDraftId(p.id);
-        }
-      }
-    }, 3000);
+  const persistCurrentProduct = async (status: "draft" | "published") => {
+    if (!session || session.role !== "seller") throw new Error("Создание доступно только авторизованному продавцу.");
+    const id = editing?.id || draftIdRef.current || `dp_${crypto.randomUUID()}`;
+    draftIdRef.current = id;
+    setDraftId(id);
+    const currentDraft = draftRef.current;
+    const base = buildDigitalPayload({ ...currentDraft, step });
+    const old = editing || allProducts.find((product) => product.id === id);
+    const now = new Date().toISOString();
+    const product = {
+      ...(old || {}),
+      ...base,
+      id,
+      ownerId: session.userId,
+      stats: old?.stats || { downloads: 0, revenue: 0, rating: 0, salesCount: 0 },
+      status,
+      createdAt: old?.createdAt || now,
+      updatedAt: now,
+    } as DigitalProduct;
+    upsertLocalProduct(product);
+    try {
+      const request = saveQueueRef.current.then(() => persistProduct(product));
+      saveQueueRef.current = request.then(() => undefined, () => undefined);
+      const saved = await request;
+      setSaveError("");
+      return { product: saved, synced: true };
+    } catch (error) {
+      const message = error instanceof DigitalProductApiError
+        ? `Не удалось сохранить на сервере (${error.status}: ${error.code}).`
+        : "Нет соединения с сервером. Черновик сохранен локально и ожидает синхронизации.";
+      setSaveError(message);
+      console.error("[digital product] save failed", { id, status, error });
+      if (error instanceof DigitalProductApiError) throw error;
+      return { product, synced: false };
+    }
   };
+  useEffect(() => {
+    persistCurrentRef.current = persistCurrentProduct;
+  });
 
   useEffect(() => {
     if (!open) return;
-    autoSaveDraft();
+    const current = draftRef.current;
+    if (!(current.type || current.title.trim() || current.description.trim() || current.fileUrl)) return;
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      const status = editing?.status === "published" ? "published" : "draft";
+      void persistCurrentRef.current?.(status).catch((error) => {
+        console.error("[digital product] autosave rejected", error);
+      });
+    }, 3000);
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d]);
+  }, [d, step, open, editing?.status]);
 
   if (!open) return null;
 
@@ -434,6 +551,37 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     }
     return e;
   };
+  const validatePublish = (): string[] => {
+    const e: string[] = [];
+    if (!d.type) return ["Выберите тип цифрового товара."];
+    if (d.title.trim().length < 5 || d.title.trim().length > 100) e.push("Заголовок: от 5 до 100 символов.");
+    if (d.description.trim().length < 20 || d.description.trim().length > 2000) e.push("Описание: от 20 до 2000 символов.");
+    const price = Number(d.price);
+    if (!(price >= 0 && price <= 1_000_000)) e.push("Цена: от 0 до 1 000 000 ₽.");
+    if (!d.fileUrl) e.push("Загрузите приватный файл продукта.");
+    if (d.previewMode === "demo") {
+      try {
+        const demo = new URL(d.demoUrl || d.previewUrl);
+        if (demo.protocol !== "https:" && demo.protocol !== "http:") throw new Error("invalid protocol");
+      } catch {
+        e.push("Укажите рабочую HTTP(S)-ссылку на демо.");
+      }
+    } else if (!d.previewUrl) {
+      e.push("Загрузите файл публичного превью.");
+    }
+    const payload = buildDigitalPayload({ ...d, step });
+    for (const field of digitalFormatByType[d.type].requiredFields) {
+      const value = payload[field as keyof typeof payload];
+      const present = Array.isArray(value) ? value.length > 0
+        : typeof value === "string" ? value.trim().length > 0
+          : value !== undefined && value !== null;
+      if (!present) e.push(`Заполните обязательное поле типа товара: ${field}.`);
+    }
+    if (d.type === "agent") {
+      try { JSON.parse(d.agentConfig); } catch { e.push("Конфигурация агента должна быть валидным JSON."); }
+    }
+    return e;
+  };
 
   const next = () => {
     const errs = validateStep();
@@ -444,21 +592,47 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const prev = () => { setErrors([]); setStep((s) => Math.max(1, s - 1)); };
 
   /* ---------- загрузка файлов ---------- */
-  const saveDraft = async () => {
+  const saveDraft = async (close = true) => {
     setBusy(true);
-    const base = buildDigitalPayload(d);
-    let resultId: string | undefined;
-    if (editing) {
-      const ok = updateProduct(editing.id, { ...base, status: "draft" } as Partial<DigitalProduct>);
-      if (!ok) { alert("Редактирование запрещено: вы не владелец продукта."); setBusy(false); return; }
-      resultId = editing.id;
-    } else {
-      const p = createProduct({ ...base, status: "draft" } as Parameters<typeof createProduct>[0]);
-      if (!p) { alert("Создание доступно только верифицированному продавцу."); setBusy(false); return; }
-      resultId = p.id;
+    try {
+      const result = await persistCurrentProduct("draft");
+      if (!result.synced) alert("Черновик сохранен только на этом устройстве. Сервер недоступен; при следующем открытии проверьте синхронизацию.");
+      if (close) onClose(result.product.id);
+      return true;
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Не удалось сохранить черновик.");
+      return false;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    onClose(resultId);
+  };
+  const closeAndSave = async () => {
+    const current = draftRef.current;
+    if (current.type || current.title.trim() || current.description.trim() || current.fileUrl) {
+      const saved = await saveDraft(false);
+      if (!saved) return;
+    }
+    onClose(editing?.id || draftIdRef.current || undefined);
+  };
+  const deleteDraft = async () => {
+    const id = editing?.id || draftIdRef.current;
+    if (!id) {
+      onClose();
+      return;
+    }
+    if (!confirm("Удалить черновик безвозвратно?")) return;
+    setBusy(true);
+    try {
+      await removeProduct(id);
+      draftIdRef.current = null;
+      setDraftId(null);
+      onClose();
+    } catch (error) {
+      console.error("[digital product] draft deletion failed", { id, error });
+      alert(error instanceof Error ? error.message : "Не удалось удалить черновик.");
+    } finally {
+      setBusy(false);
+    }
   };
 
 
@@ -478,6 +652,12 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   };
 
   const publish = async () => {
+    const validationErrors = validatePublish();
+    setErrors(validationErrors);
+    if (validationErrors.length) {
+      alert(`Заполните карточку перед публикацией:\n${validationErrors.join("\n")}`);
+      return;
+    }
     /* §1.5/§2.4: СЕРВЕРНАЯ проверка лимита товаров перед публикацией (редактирование не тратит слот) */
     if (!editing) {
       try {
@@ -492,20 +672,18 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       }
     }
     setBusy(true);
-    const base = buildDigitalPayload(d);
-
-    let resultId: string | undefined;
-    if (editing) {
-      const ok = updateProduct(editing.id, { ...base, status: "published" } as Partial<DigitalProduct>);
-      if (!ok) { alert("Редактирование запрещено: вы не владелец продукта."); setBusy(false); return; }
-      resultId = editing.id;
-    } else {
-      const p = createProduct({ ...base, status: "published" } as Parameters<typeof createProduct>[0]);
-      if (!p) { alert("Создание доступно только верифицированному продавцу."); setBusy(false); return; }
-      resultId = p.id;
+    try {
+      const result = await persistCurrentProduct("published");
+      if (!result.synced) {
+        alert("Публикация не выполнена: сервер недоступен. Черновик сохранен локально.");
+        return;
+      }
+      onClose(result.product.id);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Не удалось опубликовать товар.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    onClose(resultId);
   };
 
   const swipe = (dir: number) => { if (dir < 0 && step > 1) prev(); else if (dir > 0 && step < 5) next(); };
@@ -522,7 +700,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
             <h3 className="font-display font-bold text-[18px] text-ink truncate">
               {editing ? "Редактирование цифрового товара" : "Новый цифровой товар"}
             </h3>
-            <button type="button" aria-label="Закрыть мастер" onClick={() => onClose()}
+            <button type="button" aria-label="Закрыть мастер" onClick={() => void closeAndSave()}
               className="w-11 h-11 sm:w-8 sm:h-8 -mr-2 shrink-0 rounded-full bg-line-soft text-ink-mute hover:bg-error hover:text-white cursor-pointer text-[16px]">✕</button>
           </div>
           <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute">Шаг {step} из 5{accent ? ` · ${accent.icon} ${accent.label}` : ""}</p>
@@ -533,6 +711,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
         {/* тело шага: основная колонка + сводка справа */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-7 py-5" style={{ WebkitOverflowScrolling: "touch" }}>
+          {saveError && <p role="status" className="mb-4 rounded-xl border border-warning/40 bg-warning/5 p-3 text-[12px] text-ink-soft">{saveError}</p>}
           {errors.length > 0 && (
             <div className="mb-4 rounded-xl border border-error/40 bg-error/5 p-3 space-y-1">
               {errors.map((e) => <p key={e} className="text-[12.5px] text-error">• {e}</p>)}
@@ -541,7 +720,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
           <div className="flex gap-6 items-start">
             <div className="flex-1 min-w-0">
-          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => set("type", t)} />}
+          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => { set("type", t); set("previewMode", digitalFormatByType[t].defaultPreviewMode as Draft["previewMode"]); }} />}
 
           {step === 2 && <DigitalProductBasics d={d} set={set} />}
 
@@ -616,10 +795,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           {step > 1 && <Btn variant="outline" onClick={prev} className="min-h-[44px]">Назад</Btn>}
           <div className="flex-1" />
           {d.type && (
-            <Btn variant="outline" onClick={saveDraft} disabled={busy} className="min-h-[44px]">
+            <Btn variant="outline" onClick={() => void saveDraft()} disabled={busy} className="min-h-[44px]">
               {busy ? "Сохранение…" : "Сохранить черновик"}
             </Btn>
           )}
+          {(editing?.status === "draft" || (draftId && !editing)) && <Btn variant="outline" onClick={() => void deleteDraft()} disabled={busy} className="min-h-[44px]">Удалить черновик</Btn>}
           {step < 5 && <Btn variant="primary" onClick={next} disabled={busy} className="min-h-[44px]">Далее</Btn>}
           {step === 5 && <Btn variant="primary" onClick={publish} disabled={busy}>{busy ? "Публикация…" : "Опубликовать"}</Btn>}
         </div>

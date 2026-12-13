@@ -38,6 +38,31 @@ module.exports = {
     fs.writeFileSync(filepath, fileBuffer);
     return `/previews/${filename}`;
   },
+  hasDigitalFile: (fileUrl, allowedExtensions) => {
+    try {
+      const pathname = new URL(fileUrl, 'http://localhost').pathname;
+      const prefix = '/uploads/digital/';
+      if (!pathname.startsWith(prefix)) return false;
+      const filename = pathname.slice(prefix.length);
+      if (!filename || filename !== path.basename(filename)) return false;
+      if (allowedExtensions && !allowedExtensions.includes(path.extname(filename).slice(1).toLowerCase())) return false;
+      return fs.existsSync(path.join(DIGITAL_UPLOADS_DIR, filename));
+    } catch {
+      return false;
+    }
+  },
+  hasPublicPreview: (previewUrl) => {
+    try {
+      const pathname = new URL(previewUrl, 'http://localhost').pathname;
+      const prefix = '/previews/';
+      if (!pathname.startsWith(prefix)) return false;
+      const filename = pathname.slice(prefix.length);
+      if (!filename || filename !== path.basename(filename)) return false;
+      return fs.existsSync(path.join(PUBLIC_PREVIEWS_DIR, filename));
+    } catch {
+      return false;
+    }
+  },
   generatePresignedUrl: (filepath) => {
     const expiresAt = Date.now() + 15 * 60 * 1000; // 15 минут
     const token = crypto.createHmac('sha256', SECRET).update(filepath + '|' + expiresAt).digest('hex');

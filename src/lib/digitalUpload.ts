@@ -79,6 +79,7 @@ export async function uploadDigitalAsset(
   if (!url) {
     throw new DigitalUploadError("Сервер не вернул ссылку на загруженный файл.", response.status, "missing_url");
   }
+  if (kind === "product") return url;
   return new URL(url, typeof window === "undefined" ? "http://localhost" : window.location.origin).toString();
 }
 
