@@ -327,6 +327,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const editing = useMemo(() => (editId ? allProducts.find((p) => p.id === editId) || null : null), [editId, allProducts]);
 
   const [step, setStep] = useState(1);
+  const [limitWall, setLimitWall] = useState<{ title: string; limit: number; used: number; action?: string } | null>(null);
   const [d, setD] = useState<Draft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
