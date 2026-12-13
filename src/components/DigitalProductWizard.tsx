@@ -162,8 +162,10 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
   const [busy, setBusy] = useState(false);
   const previewConfig = d.type ? digitalFormatByType[d.type as DigitalProductType] : null;
   const sessionUserId = useAppStore((state) => state.session?.userId);
-  const myPurchasesForSubs = useDigitalStore((state) =>
-    state.products.filter((product) => product.ownerId === sessionUserId && product.type !== "subscription")
+  const allProductsForSubs = useDigitalStore((state) => state.products);
+  const myPurchasesForSubs = useMemo(
+    () => allProductsForSubs.filter((product) => product.ownerId === sessionUserId && product.type !== "subscription"),
+    [allProductsForSubs, sessionUserId]
   );
   const uploadProductFile = async (f: File) => {
     const ext = (f.name.split(".").pop() || "").toLowerCase();
