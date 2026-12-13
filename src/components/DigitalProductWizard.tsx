@@ -159,10 +159,25 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     if (!isImage && !isVideo && !is3D) { alert("Превью: png/jpg, mp4/webm или 3D (stl/3mf/obj)"); return; }
     setBusy(true);
     if (is3D) {
-      // 3D-файл: сохраняем как blob URL (просмотр — Этап 5)
-      const url = URL.createObjectURL(f);
-      set("previewUrl", url);
-      set("previewMode", "3d");
+      // 3D-файл: отправляем на сервер (публичная ссылка)
+      try {
+        const buf = await f.arrayBuffer();
+        const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
+        });
+        const j = await r.json();
+        if (r.ok && j.previewUrl) {
+          set("previewUrl", j.previewUrl);
+          set("previewMode", "3d");
+        } else {
+          alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить 3D-модель");
+        }
+      } catch {
+        alert("Сервер недоступен. Попробуйте позже.");
+      }
       set("previewName", f.name);
       setBusy(false);
       return;
