@@ -163,7 +163,7 @@ app.use("/api/", apiLimiter); /* все остальные API-роуты — г
    (Buffer) для проверки HMAC-SHA256 — express.json() здесь запрещён.
    express.raw() монтируется ДО глобального json-парсера только на эти пути. */
 app.use("/api/webhooks", express.raw({ type: "*/*", limit: "1mb" }));
-app.use(express.json({ limit: "50mb" }));
+app.use(express.json({ limit: "500mb" }));
 app.use(cookieParser());
 
 /* Отзыв refresh-токенов (jti): dev — в памяти, prod — таблица PG.
