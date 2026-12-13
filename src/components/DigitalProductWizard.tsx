@@ -16,7 +16,7 @@
    На мобильных открывается полноэкранно; между шагами работает
    свайп (touch-жесты), кнопки Назад/Далее, индикатор «Шаг N из 5».
    ============================================================ */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DigitalProductApiError, useDigitalStore } from "../lib/digital";
 import { useAppStore } from "../lib/store";
 import type {
