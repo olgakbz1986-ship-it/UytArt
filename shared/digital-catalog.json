@@ -1,157 +1,352 @@
 {
   "limits": {
-    "uploadBytes": 104857600,
-    "requestBytes": 115343360
+    "uploadBytes": 524288000,
+    "requestBytes": 576716800
   },
   "previewFormats": {
-    "image": ["png", "jpg", "jpeg"],
-    "video": ["mp4", "webm"],
-    "3d": ["stl", "3mf", "obj"]
+    "image": [
+      "png",
+      "jpg",
+      "jpeg"
+    ],
+    "video": [
+      "mp4",
+      "webm"
+    ],
+    "3d": [
+      "stl",
+      "3mf",
+      "obj"
+    ]
   },
   "types": {
     "site": {
       "label": "Сайт / шаблон",
-      "requiredFields": ["techStack"],
-      "allowedExtensions": ["zip", "glb", "mp4", "html", "css", "js"],
+      "requiredFields": [
+        "techStack"
+      ],
+      "allowedExtensions": [
+        "zip",
+        "glb",
+        "mp4",
+        "html",
+        "css",
+        "js"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "commercial",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "demo"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "demo",
+      "fileRequired": true
     },
     "prompt": {
       "label": "Промт / набор промтов",
-      "requiredFields": ["systemPrompt", "targetAI"],
-      "allowedExtensions": ["txt", "json", "yaml", "md"],
+      "requiredFields": [
+        "systemPrompt",
+        "targetAI"
+      ],
+      "allowedExtensions": [
+        "txt",
+        "json",
+        "yaml",
+        "md"
+      ],
       "hasTestDrive": true,
       "defaultLicense": "personal",
       "hasVersion": true,
-      "previewModes": ["image", "video"],
-      "defaultPreviewMode": "image"
+      "previewModes": [
+        "image",
+        "video"
+      ],
+      "defaultPreviewMode": "image",
+      "fileRequired": false
     },
     "skill": {
       "label": "Скилл для ИИ-агента",
-      "requiredFields": ["skillFormat"],
-      "allowedExtensions": ["json", "yaml", "zip", "py"],
+      "requiredFields": [
+        "skillFormat"
+      ],
+      "allowedExtensions": [
+        "json",
+        "yaml",
+        "zip",
+        "py"
+      ],
       "hasTestDrive": true,
       "defaultLicense": "commercial",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "demo"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "demo",
+      "fileRequired": false
     },
     "agent": {
       "label": "Готовый ИИ-агент",
-      "requiredFields": ["agentConfig", "modelProvider"],
-      "allowedExtensions": ["json", "yaml", "zip", "py"],
+      "requiredFields": [
+        "agentConfig",
+        "modelProvider"
+      ],
+      "allowedExtensions": [
+        "json",
+        "yaml",
+        "zip",
+        "py"
+      ],
       "hasTestDrive": true,
       "defaultLicense": "commercial",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "demo"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "demo",
+      "fileRequired": false
     },
     "subscription": {
       "label": "Подписка на каталог",
-      "requiredFields": ["billingCycle", "includedProducts"],
-      "allowedExtensions": ["json"],
+      "requiredFields": [
+        "billingCycle",
+        "includedProducts"
+      ],
+      "allowedExtensions": [
+        "json"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "personal",
       "hasVersion": false,
-      "previewModes": ["image", "demo"],
-      "defaultPreviewMode": "image"
+      "previewModes": [
+        "image",
+        "demo"
+      ],
+      "defaultPreviewMode": "image",
+      "fileRequired": false
     },
     "3d_model": {
       "label": "3D-модель",
       "requiredFields": [],
-      "allowedExtensions": ["stl", "3mf", "obj", "blend", "fbx"],
+      "allowedExtensions": [
+        "stl",
+        "3mf",
+        "obj",
+        "blend",
+        "fbx"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "personal",
       "hasVersion": true,
-      "previewModes": ["image", "3d"],
-      "defaultPreviewMode": "3d"
+      "previewModes": [
+        "image",
+        "3d"
+      ],
+      "defaultPreviewMode": "3d",
+      "fileRequired": true
     },
     "software": {
       "label": "Программа / код",
-      "requiredFields": ["techStack"],
-      "allowedExtensions": ["zip", "exe", "msi", "dmg", "appimage", "py", "js", "ts"],
+      "requiredFields": [
+        "techStack"
+      ],
+      "allowedExtensions": [
+        "zip",
+        "exe",
+        "msi",
+        "dmg",
+        "appimage",
+        "py",
+        "js",
+        "ts"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "commercial",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "image"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "image",
+      "fileRequired": true
     },
     "game": {
       "label": "Игра / приложение",
-      "requiredFields": ["platform"],
-      "allowedExtensions": ["zip", "apk", "exe", "dmg", "itch"],
+      "requiredFields": [
+        "platform"
+      ],
+      "allowedExtensions": [
+        "zip",
+        "apk",
+        "exe",
+        "dmg",
+        "itch"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "personal",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "video"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "video",
+      "fileRequired": true
     },
     "graphics": {
       "label": "Графика / дизайн",
-      "requiredFields": ["designApplications"],
-      "allowedExtensions": ["svg", "ai", "psd", "png", "jpg", "pdf"],
+      "requiredFields": [
+        "designApplications"
+      ],
+      "allowedExtensions": [
+        "svg",
+        "ai",
+        "psd",
+        "png",
+        "jpg",
+        "pdf"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "commercial",
       "hasVersion": true,
-      "previewModes": ["image", "video"],
-      "defaultPreviewMode": "image"
+      "previewModes": [
+        "image",
+        "video"
+      ],
+      "defaultPreviewMode": "image",
+      "fileRequired": false
     },
     "music": {
       "label": "Музыка / звук",
-      "requiredFields": ["genre"],
-      "allowedExtensions": ["mp3", "wav", "flac", "ogg", "aac"],
+      "requiredFields": [
+        "genre"
+      ],
+      "allowedExtensions": [
+        "mp3",
+        "wav",
+        "flac",
+        "ogg",
+        "aac"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "personal",
       "hasVersion": true,
-      "previewModes": ["image", "video"],
-      "defaultPreviewMode": "video"
+      "previewModes": [
+        "image",
+        "video"
+      ],
+      "defaultPreviewMode": "video",
+      "fileRequired": true
     },
     "book": {
       "label": "Книга / аудиокнига",
-      "requiredFields": ["language"],
-      "allowedExtensions": ["epub", "pdf", "mobi", "azw3", "mp3"],
+      "requiredFields": [
+        "language"
+      ],
+      "allowedExtensions": [
+        "epub",
+        "pdf",
+        "mobi",
+        "azw3",
+        "mp3"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "personal",
       "hasVersion": true,
-      "previewModes": ["image", "video"],
-      "defaultPreviewMode": "image"
+      "previewModes": [
+        "image",
+        "video"
+      ],
+      "defaultPreviewMode": "image",
+      "fileRequired": true
     },
     "course": {
       "label": "Курс / знания",
-      "requiredFields": ["level"],
-      "allowedExtensions": ["zip", "mp4", "pdf", "html"],
+      "requiredFields": [
+        "level"
+      ],
+      "allowedExtensions": [
+        "zip",
+        "mp4",
+        "pdf",
+        "html"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "personal",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "video"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "video",
+      "fileRequired": false
     },
     "ecosystem": {
       "label": "Экосистема / автоматизация",
-      "requiredFields": ["integrations"],
-      "allowedExtensions": ["json", "yaml", "zip"],
+      "requiredFields": [
+        "integrations"
+      ],
+      "allowedExtensions": [
+        "json",
+        "yaml",
+        "zip"
+      ],
       "hasTestDrive": false,
       "defaultLicense": "commercial",
       "hasVersion": true,
-      "previewModes": ["image", "video", "demo"],
-      "defaultPreviewMode": "demo"
+      "previewModes": [
+        "image",
+        "video",
+        "demo"
+      ],
+      "defaultPreviewMode": "demo",
+      "fileRequired": false
     }
   },
   "categories": {
-    "sites_templates": ["site"],
-    "ai_agents": ["agent", "skill"],
-    "prompts": ["prompt"],
-    "software": ["software"],
-    "games_apps": ["game"],
-    "models_3d": ["3d_model"],
-    "graphics": ["graphics"],
-    "music_sound": ["music"],
-    "digital_books": ["book"],
-    "courses": ["course"],
-    "ecosystems": ["ecosystem"],
-    "subscriptions": ["subscription"]
+    "sites_templates": [
+      "site"
+    ],
+    "ai_agents": [
+      "agent",
+      "skill"
+    ],
+    "prompts": [
+      "prompt"
+    ],
+    "software": [
+      "software"
+    ],
+    "games_apps": [
+      "game"
+    ],
+    "models_3d": [
+      "3d_model"
+    ],
+    "graphics": [
+      "graphics"
+    ],
+    "music_sound": [
+      "music"
+    ],
+    "digital_books": [
+      "book"
+    ],
+    "courses": [
+      "course"
+    ],
+    "ecosystems": [
+      "ecosystem"
+    ],
+    "subscriptions": [
+      "subscription"
+    ]
   }
 }
