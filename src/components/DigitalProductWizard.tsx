@@ -206,12 +206,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     }
   };
 
-  const setDemoUrl = (url: string) => {
+  const setDemoUrl = useCallback((url: string) => {
     set("previewUrl", url.trim());
     set("demoUrl", url.trim());
     set("previewMode", "demo");
     set("previewName", url.trim() ? "Демо-ссылка" : "");
-  };
+  }, [set]);
 
   return (
     <>
