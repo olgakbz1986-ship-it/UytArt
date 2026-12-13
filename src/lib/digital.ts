@@ -101,10 +101,13 @@ export const useDigitalStore = create<DigitalState>()(
         const clean = { ...patch };
         for (const k of forbidden) delete (clean as Record<string, unknown>)[k as string];
         set((s) => ({ products: s.products.map((x) => (x.id === id ? { ...x, ...clean, updatedAt: nowIso() } : x)) }));
-        fetch(`/api/digital/products/${id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
-          body: JSON.stringify(clean),
-        }).catch(() => undefined);
+        /* PATCH только для товаров, которые уже есть на сервере (не локальные черновики) */
+        if (prod.status !== "draft") {
+          fetch(`/api/digital/products/${id}`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
+            body: JSON.stringify(clean),
+          }).catch(() => undefined);
+        }
         return true;
       },
 
