@@ -164,6 +164,7 @@ app.use("/api/", apiLimiter); /* все остальные API-роуты — г
    express.raw() монтируется ДО глобального json-парсера только на эти пути. */
 app.use("/api/webhooks", express.raw({ type: "*/*", limit: "1mb" }));
 app.use(express.json({ limit: "500mb" }));
+app.use("/previews", express.static(path.join(__dirname, "..", "public", "previews")));
 app.use(cookieParser());
 
 /* Отзыв refresh-токенов (jti): dev — в памяти, prod — таблица PG.
