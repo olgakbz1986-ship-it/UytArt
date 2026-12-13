@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls, Html, Center } from "@react-three/drei";
-import { STLLoader, OBJLoader, ThreeMFLoader } from "three-stdlib";
+import { STLLoader, OBJLoader, ThreeMFLoader, GLTFLoader } from "three-stdlib";
 
 type Props = { url: string; className?: string };
 
@@ -21,6 +21,10 @@ function ModelContent({ url }: { url: string }) {
     const obj = useLoader(ThreeMFLoader, url);
     return <primitive object={obj} />;
   }
+    if (ext === "glb" || ext === "gltf") {
+      const gltf = useLoader(GLTFLoader, url);
+      return <primitive object={gltf.scene} />;
+    }
   return (
     <Html center>
       <p style={{ color: "#fff", fontSize: 14 }}>Формат {ext} не поддерживается</p>
