@@ -100,7 +100,7 @@ export function DigitalProductView() {
   if (loading) return <div className="max-w-[1280px] mx-auto px-4 py-16">Загрузка...</div>;
   if (!product) return <div className="max-w-[1280px] mx-auto px-4 py-16">Товар не найден</div>;
 
-  const showTestDrive = ["prompt", "agent", "skill"].includes(product.type) && !purchased;
+  const showTestDrive = digitalFormatByType[product.type]?.hasTestDrive === true && !purchased;
   const previewMode = product.previewMode || "image";
   const previewType: "image" | "video" | "3d" | "demo" = previewMode === "3d" ? "3d" : previewMode === "demo" ? "demo" : previewMode === "video" ? "video" : "image";
 
@@ -116,6 +116,7 @@ export function DigitalProductView() {
         categoryName={product.type}
         kind="digital"
         digitalMeta={{
+          fileRequired: digitalFormatByType[product.type]?.fileRequired,
           previewUrl: product.previewUrl,
           previewMode,
           testDriveLimit: product.testDriveLimit,

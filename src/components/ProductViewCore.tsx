@@ -140,7 +140,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
               if (p.purchased) p.onDownload?.();
               else p.onPurchase?.();
             }} className="flex-1 h-11 rounded-[10px] bg-accent text-ink font-bold flex items-center justify-center gap-2 disabled:opacity-90 cursor-pointer">
-              {p.kind === "digital" ? <><ShoppingBag size={17} /> {p.purchased ? "Скачать файл" : "Купить и скачать"}</> : <><ShoppingBag size={17} /> В корзину</>}
+              {p.kind === "digital" ? <><ShoppingBag size={17} /> {p.purchased ? (p.digitalMeta?.fileRequired === false ? "Получить доступ" : "Скачать файл") : (p.digitalMeta?.fileRequired === false ? "Получить доступ" : "Купить и скачать")}</> : <><ShoppingBag size={17} /> В корзину</>}
             </button>
             <button type="button" disabled={!p.interactive} className="w-11 h-11 rounded-[10px] border border-line flex items-center justify-center text-ink-mute">
               <Heart size={17} />
