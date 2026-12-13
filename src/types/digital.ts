@@ -1,26 +1,9 @@
 /* ============================================================
    ЦИФРОВЫЕ ПРОДУКТЫ — модели данных (ТЗ §3)
-
-   Пять базовых типов: site | prompt | skill | agent | subscription.
-   Каждый продукт — самостоятельная сущность со строгим владельцем
-   (ownerId), приватным файлом (fileUrl, вне публичной зоны),
-   публичным превью (previewUrl), ценой, лицензией и версией.
    ============================================================ */
+import digitalCatalog from "../../shared/digital-catalog.json";
 
-export type DigitalProductType =
-  | "site"          // Сайты и шаблоны
-  | "prompt"        // Промты и промт-наборы
-  | "skill"         // ИИ-скиллы
-  | "agent"         // ИИ-агенты
-  | "subscription"  // Подписки и доступы
-  | "3d_model"      // 3D-модели и файлы печати
-  | "software"      // Программы и код
-  | "game"          // Игры и приложения
-  | "graphics"      // Графика и дизайн
-  | "music"         // Музыка и звук
-  | "book"          // Цифровые книги и аудиокниги
-  | "course"        // Курсы и знания
-  | "ecosystem";    // Экосистемы и автоматизации
+export type DigitalProductType = keyof typeof digitalCatalog.types;
 export type LicenseType = "personal" | "commercial" | "resell";
 export type DigitalProductStatus = "published" | "archived" | "draft";
 
@@ -43,6 +26,9 @@ export interface DigitalProduct {
   version: string;            /* "major.minor", напр. "1.0" */
   fileUrl: string;            /* приватный путь server/uploads/digital — НЕ отдаётся клиенту напрямую */
   previewUrl: string;         /* публичный путь /previews/... */
+  previewMode?: "image" | "video" | "demo" | "3d";
+  aiCover?: string;
+  aiBullets?: string[];
   step?: number;              /* шаг мастера (для восстановления черновика) */
   stats: DigitalStats;
   testDriveLimit: number;     /* бесплатных тестов на пару userId+productId, по умолчанию 2 */
@@ -102,8 +88,61 @@ export interface SubscriptionProduct extends DigitalProduct {
   features: string[];
 }
 
+export interface Model3DProduct extends DigitalProduct {
+  type: "3d_model";
+  units?: string;
+  printTechnology?: string;
+}
+
+export interface SoftwareProduct extends DigitalProduct {
+  type: "software";
+  techStack: string[];
+  supportedPlatforms?: string[];
+}
+
+export interface GameProduct extends DigitalProduct {
+  type: "game";
+  platform: string;
+  gameEngine?: string;
+}
+
+export interface GraphicsProduct extends DigitalProduct {
+  type: "graphics";
+  designApplications: string[];
+  dimensions?: string;
+}
+
+export interface MusicProduct extends DigitalProduct {
+  type: "music";
+  genre: string;
+  durationSeconds?: number;
+  audioSampleUrl?: string;
+}
+
+export interface BookProduct extends DigitalProduct {
+  type: "book";
+  language: string;
+  author?: string;
+  pageCount?: number;
+}
+
+export interface CourseProduct extends DigitalProduct {
+  type: "course";
+  level: string;
+  duration?: string;
+  curriculum?: string[];
+}
+
+export interface EcosystemProduct extends DigitalProduct {
+  type: "ecosystem";
+  integrations: string[];
+  agentConfig?: Record<string, unknown>;
+}
+
 export type AnyDigitalProduct =
-  | SiteProduct | PromptProduct | SkillProduct | AgentProduct | SubscriptionProduct;
+  | SiteProduct | PromptProduct | SkillProduct | AgentProduct | SubscriptionProduct
+  | Model3DProduct | SoftwareProduct | GameProduct | GraphicsProduct | MusicProduct
+  | BookProduct | CourseProduct | EcosystemProduct;
 
 /* ---------- покупки и доступ ---------- */
 
@@ -197,146 +236,48 @@ export const DIGITAL_TYPE_META: Record<DigitalProductType, { label: string; acce
    допустимых файлов, режим лицензии и тест-драйва.
    ============================================================ */
 export interface DigitalFormatDescriptor {
-  type: DigitalProductType;           // базовый тип (site/prompt/agent/...)
-  label: string;                       // отображаемое название
-  requiredFields: string[];            // обязательные поля
-  allowedExtensions: string[];         // допустимые расширения файлов
-  hasTestDrive: boolean;               // есть ли тест-драйв
-  defaultLicense: LicenseType;         // лицензия по умолчанию
-  hasVersion: boolean;                 // версионируется ли
-  previewMode: "image" | "video" | "demo"; // режим превью
+  types: DigitalProductType[];
+  label: string;
+  allowedExtensions: string[];
+  hasTestDrive: boolean;
+  defaultLicense: LicenseType;
+  hasVersion: boolean;
+  previewModes: Array<"image" | "video" | "demo" | "3d">;
 }
 
-export const digitalFormatByCategory: Record<string, DigitalFormatDescriptor> = {
-  sites_templates: {
-    type: "site",
-    label: "Сайт / шаблон",
-    requiredFields: ["techStack", "demoUrl"],
-    allowedExtensions: ["zip", "glb", "mp4", "html", "css", "js"],
-    hasTestDrive: false,
-    defaultLicense: "commercial",
-    hasVersion: true,
-    previewMode: "demo",
-  },
-  ai_agents: {
-    type: "agent",
-    label: "ИИ-агент / скилл",
-    requiredFields: ["agentConfig", "modelProvider"],
-    allowedExtensions: ["json", "yaml", "zip", "py"],
-    hasTestDrive: true,
-    defaultLicense: "commercial",
-    hasVersion: true,
-    previewMode: "demo",
-  },
-  prompts: {
-    type: "prompt",
-    label: "Промт / набор промтов",
-    requiredFields: ["systemPrompt", "targetAI"],
-    allowedExtensions: ["txt", "json", "yaml", "md"],
-    hasTestDrive: true,
-    defaultLicense: "personal",
-    hasVersion: true,
-    previewMode: "image",
-  },
-  software: {
-    type: "software",
-    label: "Программа / код",
-    requiredFields: ["techStack"],
-    allowedExtensions: ["zip", "exe", "msi", "dmg", "appimage", "py", "js", "ts"],
-    hasTestDrive: false,
-    defaultLicense: "commercial",
-    hasVersion: true,
-    previewMode: "image",
-  },
-  games_apps: {
-    type: "game",
-    label: "Игра / приложение",
-    requiredFields: ["techStack"],
-    allowedExtensions: ["zip", "apk", "exe", "dmg", "itch"],
-    hasTestDrive: true,
-    defaultLicense: "personal",
-    hasVersion: true,
-    previewMode: "video",
-  },
-  models_3d: {
-    type: "3d_model",
-    label: "3D-модель / файл печати",
-    requiredFields: [],
-    allowedExtensions: ["stl", "3mf", "obj", "blend", "fbx"],
-    hasTestDrive: false,
-    defaultLicense: "personal",
-    hasVersion: true,
-    previewMode: "image",
-  },
-  graphics: {
-    type: "graphics",
-    label: "Графика / дизайн",
-    requiredFields: [],
-    allowedExtensions: ["svg", "ai", "psd", "png", "jpg", "pdf"],
-    hasTestDrive: false,
-    defaultLicense: "commercial",
-    hasVersion: true,
-    previewMode: "image",
-  },
-  music_sound: {
-    type: "music",
-    label: "Музыка / звук",
-    requiredFields: [],
-    allowedExtensions: ["mp3", "wav", "flac", "ogg", "aac"],
-    hasTestDrive: false,
-    defaultLicense: "personal",
-    hasVersion: true,
-    previewMode: "video",
-  },
-  digital_books: {
-    type: "book",
-    label: "Книга / аудиокнига",
-    requiredFields: [],
-    allowedExtensions: ["epub", "pdf", "mobi", "azw3", "mp3"],
-    hasTestDrive: false,
-    defaultLicense: "personal",
-    hasVersion: true,
-    previewMode: "image",
-  },
-  courses: {
-    type: "course",
-    label: "Курс / знания",
-    requiredFields: [],
-    allowedExtensions: ["zip", "mp4", "pdf", "html"],
-    hasTestDrive: false,
-    defaultLicense: "personal",
-    hasVersion: true,
-    previewMode: "video",
-  },
-  ecosystems: {
-    type: "ecosystem",
-    label: "Экосистема / автоматизация",
-    requiredFields: ["agentConfig"],
-    allowedExtensions: ["json", "yaml", "zip"],
-    hasTestDrive: false,
-    defaultLicense: "commercial",
-    hasVersion: true,
-    previewMode: "demo",
-  },
-  subscriptions: {
-    type: "subscription",
-    label: "Подписка / доступ",
-    requiredFields: ["billingCycle", "includedProducts"],
-    allowedExtensions: ["json"],
-    hasTestDrive: false,
-    defaultLicense: "personal",
-    hasVersion: false,
-    previewMode: "image",
-  },
-};
+const typeEntries = Object.entries(digitalCatalog.types) as Array<
+  [DigitalProductType, (typeof digitalCatalog.types)[DigitalProductType]]
+>;
+
+export const digitalFormatByType = Object.fromEntries(
+  typeEntries.map(([type, descriptor]) => [type, descriptor])
+) as Record<DigitalProductType, (typeof digitalCatalog.types)[DigitalProductType]>;
+
+export const digitalFormatByCategory = Object.fromEntries(
+  Object.entries(digitalCatalog.categories).map(([category, types]) => {
+    const mappedTypes = types as DigitalProductType[];
+    const first = digitalFormatByType[mappedTypes[0]];
+    return [category, {
+      types: mappedTypes,
+      label: first.label,
+      allowedExtensions: [...new Set(mappedTypes.flatMap((type) => digitalFormatByType[type].allowedExtensions))],
+      hasTestDrive: mappedTypes.some((type) => digitalFormatByType[type].hasTestDrive),
+      defaultLicense: first.defaultLicense,
+      hasVersion: mappedTypes.some((type) => digitalFormatByType[type].hasVersion),
+      previewModes: [...new Set(mappedTypes.flatMap((type) => digitalFormatByType[type].previewModes))],
+    }];
+  })
+) as Record<string, DigitalFormatDescriptor>;
 
 /**
  * Единая точка правды: категория → тип цифрового товара.
  * Возвращает null, если категории нет в таблице (для валидации).
  */
-export function getTypeFromCategory(categorySlug: string): DigitalProductType | null {
-  const desc = digitalFormatByCategory[categorySlug];
-  return desc ? desc.type : null;
+export function getTypeFromCategory(categorySlug: string, preferredType?: DigitalProductType): DigitalProductType | null {
+  const mappedTypes = digitalCatalog.categories[categorySlug as keyof typeof digitalCatalog.categories] as DigitalProductType[] | undefined;
+  if (!mappedTypes) return null;
+  if (preferredType) return mappedTypes.includes(preferredType) ? preferredType : null;
+  return mappedTypes.length === 1 ? mappedTypes[0] : null;
 }
 
 /**
@@ -344,7 +285,7 @@ export function getTypeFromCategory(categorySlug: string): DigitalProductType | 
  */
 export function getCategoriesByType(type: DigitalProductType): string[] {
   return Object.keys(digitalFormatByCategory)
-    .filter((slug) => digitalFormatByCategory[slug].type === type);
+    .filter((slug) => digitalFormatByCategory[slug].types.includes(type));
 }
 
 export const LICENSE_LABELS: Record<LicenseType, string> = {
@@ -354,18 +295,6 @@ export const LICENSE_LABELS: Record<LicenseType, string> = {
 };
 
 /** Разрешённые форматы файлов продукта по типу (валидация мастера создания). */
-export const ALLOWED_FILE_FORMATS: Record<DigitalProductType, string[]> = {
-  site: ["zip", "glb", "mp4"],
-  prompt: ["txt", "json", "yaml"],
-  skill: ["json", "yaml", "zip"],
-  agent: ["json", "yaml", "zip", "py"],
-  subscription: ["json"],
-  "3d_model": ["stl", "3mf", "obj", "blend", "fbx"],
-  software: ["zip", "exe", "msi", "dmg", "appimage", "py", "js", "ts"],
-  game: ["zip", "apk", "exe", "dmg"],
-  graphics: ["svg", "ai", "psd", "png", "jpg", "pdf"],
-  music: ["mp3", "wav", "flac", "ogg", "aac"],
-  book: ["epub", "pdf", "mobi", "azw3", "mp3"],
-  course: ["zip", "mp4", "pdf", "html"],
-  ecosystem: ["json", "yaml", "zip"],
-};
+export const ALLOWED_FILE_FORMATS = Object.fromEntries(
+  typeEntries.map(([type, descriptor]) => [type, descriptor.allowedExtensions])
+) as Record<DigitalProductType, string[]>;

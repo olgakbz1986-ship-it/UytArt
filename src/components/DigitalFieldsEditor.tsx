@@ -1,5 +1,5 @@
 import { Field } from "./ui";
-import { digitalFormatByCategory } from "../types/digital";
+import { digitalFormatByCategory, digitalFormatByType } from "../types/digital";
 import { CATEGORIES } from "../data/seed";
 
 interface Props {
@@ -12,7 +12,12 @@ interface Props {
 export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: Props) {
   // Получаем дескриптор формата по категории
   const catObj = CATEGORIES.find(c => c.slug === category);
-  const format = catObj ? digitalFormatByCategory[catObj.slug] : null;
+  const categoryFormat = catObj ? digitalFormatByCategory[catObj.slug] : null;
+  const subcategoryType = subcategory.toLowerCase().includes("скилл") ? "skill" : undefined;
+  const selectedType = categoryFormat?.types.find((type) => type === draft.type)
+    || categoryFormat?.types.find((type) => type === subcategoryType)
+    || categoryFormat?.types[0];
+  const format = selectedType ? digitalFormatByType[selectedType] : null;
 
   if (!format) {
     return (
@@ -34,8 +39,22 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
         </p>
       </div>
 
+      {categoryFormat && categoryFormat.types.length > 1 && (
+        <Field label="Тип цифрового товара">
+          <select
+            className="field"
+            value={selectedType}
+            onChange={(e) => setDraft({ ...draft, type: e.target.value })}
+          >
+            {categoryFormat.types.map((type) => (
+              <option key={type} value={type}>{digitalFormatByType[type].label}</option>
+            ))}
+          </select>
+        </Field>
+      )}
+
       {/* Поля в зависимости от типа */}
-      {format.type === "site" && (
+      {selectedType === "site" && (
         <>
           <Field label="Технологии (через запятую)">
             <input
@@ -66,7 +85,7 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
         </>
       )}
 
-      {format.type === "prompt" && (
+      {selectedType === "prompt" && (
         <>
           <Field label="Системный промт" required>
             <textarea
@@ -92,7 +111,7 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
         </>
       )}
 
-      {format.type === "agent" && (
+      {selectedType === "agent" && (
         <>
           <Field label="Конфигурация агента (JSON)" required>
             <textarea
@@ -133,7 +152,7 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
         </>
       )}
 
-      {format.type === "subscription" && (
+      {selectedType === "subscription" && (
         <>
           <Field label="Цикл оплаты">
             <select
