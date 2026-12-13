@@ -43,6 +43,7 @@ export interface DigitalProduct {
   version: string;            /* "major.minor", напр. "1.0" */
   fileUrl: string;            /* приватный путь server/uploads/digital — НЕ отдаётся клиенту напрямую */
   previewUrl: string;         /* публичный путь /previews/... */
+  step?: number;              /* шаг мастера (для восстановления черновика) */
   stats: DigitalStats;
   testDriveLimit: number;     /* бесплатных тестов на пару userId+productId, по умолчанию 2 */
   status: DigitalProductStatus;

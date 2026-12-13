@@ -64,6 +64,7 @@ export function buildDigitalPayload(d: any) {
       price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
       fileUrl: d.fileUrl, previewUrl: d.previewUrl, testDriveLimit: Number(d.testDriveLimit) || 2,
       aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
+      step: d.step ?? 1,
     };
     if (d.type === "site") Object.assign(base, { techStack: splitList(d.techStack), demoUrl: d.demoUrl.trim() || undefined, includesSourceCode: d.includesSourceCode });
     if (d.type === "prompt") Object.assign(base, { systemPrompt: d.systemPrompt, exampleInputs: d.exampleInputs.filter(Boolean), exampleOutputs: d.exampleOutputs.filter(Boolean), targetAI: d.targetAI });
@@ -327,6 +328,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const editing = useMemo(() => (editId ? allProducts.find((p) => p.id === editId) || null : null), [editId, allProducts]);
 
   const [step, setStep] = useState(1);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const [limitWall, setLimitWall] = useState<{ title: string; limit: number; used: number; action?: string } | null>(null);
   const [d, setD] = useState<Draft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
@@ -357,11 +359,13 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     const t2 = setTimeout(() => {
       if (open && editing) {
         const e = editing as unknown as Record<string, any>;
+        if (e.step && typeof e.step === "number") setStep(e.step);
         setD({
           ...emptyDraft(),
           type: editing.type, title: editing.title, description: editing.description,
           price: String(editing.price), licenseType: editing.licenseType, version: editing.version,
           fileUrl: editing.fileUrl, fileName: editing.fileUrl.split("/").pop() || "", previewUrl: editing.previewUrl,
+          step: editing.step ?? 1,
           previewName: editing.previewUrl.split("/").pop() || "", testDriveLimit: editing.testDriveLimit,
           techStack: (e.techStack || []).join(", "), demoUrl: e.demoUrl || "", includesSourceCode: !!e.includesSourceCode,
           systemPrompt: e.systemPrompt || "", exampleInputs: e.exampleInputs?.length ? e.exampleInputs : [""],
@@ -378,17 +382,20 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     return () => clearTimeout(t2);
   }, [open, editId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Автосохранение черновика по эталону (10i-3c) */
+  /* Автосохранение черновика по эталону (10i-3d) */
   const autoSaveDraft = () => {
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = window.setTimeout(() => {
       const currentDraft = draftRef.current;
       if (currentDraft.type || currentDraft.title.trim() || currentDraft.description.trim() || currentDraft.fileUrl) {
-        const base = buildDigitalPayload(currentDraft);
+        const base = buildDigitalPayload({ ...currentDraft, step });
         if (editing) {
           updateProduct(editing.id, { ...base, status: "draft" } as Partial<DigitalProduct>);
+        } else if (draftId) {
+          updateProduct(draftId, { ...base, status: "draft" } as Partial<DigitalProduct>);
         } else {
-          createProduct({ ...base, status: "draft" } as Parameters<typeof createProduct>[0]);
+          const p = createProduct({ ...base, status: "draft" } as Parameters<typeof createProduct>[0]);
+          if (p) setDraftId(p.id);
         }
       }
     }, 3000);
