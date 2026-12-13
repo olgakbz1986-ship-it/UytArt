@@ -1795,6 +1795,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                         </div>
                         <button onClick={() => window.location.hash = "/seller/product/" + p.id + "/edit"} className="text-[12px] font-semibold text-accent hover:text-accent-deep cursor-pointer transition-colors">Изменить</button>
                         <button onClick={() => archiveDigitalProduct(p.id)} className="text-[12px] font-semibold text-ink-soft hover:text-ink cursor-pointer transition-colors">Архив</button>
+                        <button onClick={() => { if (confirm("Удалить цифровой товар безвозвратно?")) { useDigitalStore.getState().removeProduct(p.id); } }} className="w-9 h-9 rounded-[10px] flex items-center justify-center text-ink-mute hover:text-error hover:bg-error-soft cursor-pointer transition-colors" title="Удалить"><X size={16} /></button>
                       </div>
                     );
                   })}

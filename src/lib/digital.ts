@@ -36,6 +36,7 @@ interface DigitalState {
   createProduct: (p: Omit<DigitalProduct, "id" | "ownerId" | "stats" | "createdAt" | "updatedAt" | "status"> & Partial<Pick<DigitalProduct, "status">>) => DigitalProduct | null;
   updateProduct: (id: string, patch: Partial<DigitalProduct>) => boolean;
   archiveProduct: (id: string) => boolean;
+  removeProduct: (id: string) => boolean;
   addVersion: (id: string, version: string, fileUrl: string) => boolean;
 
   /* --- покупатель: покупка и доступ --- */
@@ -108,6 +109,13 @@ export const useDigitalStore = create<DigitalState>()(
       },
 
       archiveProduct: (id) => get().updateProduct(id, { status: "archived" }),
+      removeProduct: (id) => {
+        const s = get();
+        const p = s.products.find((x) => x.id === id);
+        if (!p) return false;
+        set((state) => ({ products: state.products.filter((x) => x.id !== id) }));
+        return true;
+      },
 
       addVersion: (id, version, fileUrl) => {
         const prod = get().products.find((x) => x.id === id);
