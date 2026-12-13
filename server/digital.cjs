@@ -241,7 +241,7 @@ function mount(app, { guard, softGuard, db }) {
   app.post("/api/digital/preview", guard, async (req, res) => {
     try {
       const { base64, filename } = req.body || {};
-      if (!base64 || !/\.(png|jpe?g)$/i.test(filename || "")) return res.status(400).json({ error: "bad_preview_format" });
+      if (!base64 || !/\.(png|jpe?g|stl|3mf|obj)$/i.test(filename || "")) return res.status(400).json({ error: "bad_preview_format" });
       const buf = Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
       if (buf.length > 15 * 1024 * 1024) return res.status(413).json({ error: "too_large" });
       res.json({ previewUrl: storage.uploadPreview(buf, String(filename)) });
