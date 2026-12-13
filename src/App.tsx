@@ -18,6 +18,7 @@ const AiDesignerPage = React.lazy(() => import("./features/ai-designer/AiDesigne
 const ProfilePage = React.lazy(() => import("./pages/profile"));
 const ProductEditorPage = React.lazy(() => import("./pages/ProductEditor").then((m) => ({ default: m.ProductEditorPage })));
 const DigitalProductWizardLazy = React.lazy(() => import("./components/DigitalProductWizard").then((m) => ({ default: m.DigitalProductWizard })));
+const DigitalProductEditorPage = React.lazy(() => import("./pages/DigitalProductEditorPage").then((m) => ({ default: m.DigitalProductEditorPage })));
 const MastersPage = React.lazy(() => import("./pages/masters").then((m) => ({ default: m.MastersPage })));
 const ShopsPage = React.lazy(() => import("./pages/masters").then((m) => ({ default: m.ShopsPage })));
 const ShopPage = React.lazy(() => import("./pages/masters").then((m) => ({ default: m.ShopPage })));
@@ -152,6 +153,7 @@ function AppInner() {
               <Route path="/seller/product/new" element={<ProductEditorPage />} />
               <Route path="/seller/product/:id/edit" element={<ProductEditorPage />} />
               <Route path="/seller/digital/new" element={<DigitalProductWizardLazy open={true} editId={null} onClose={() => window.history.back()} />} />
+              <Route path="/seller/digital/:id/edit" element={<DigitalProductEditorPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/legal" element={<LegalIndexPage />} />
               <Route path="/legal/:type" element={<LegalPage />} />
