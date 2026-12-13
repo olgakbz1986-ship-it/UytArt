@@ -143,7 +143,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
       const buf = await f.arrayBuffer();
       const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${d.type}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
+        body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
       });
       const j = await r.json();
       if (r.ok && j.fileUrl) set("fileUrl", j.fileUrl); else alert(r.status === 401 ? "Нужна авторизация" : "Не удалось загрузить файл");
@@ -166,7 +166,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
+          body: JSON.stringify({ base64: __bufToBase64(buf), filename: f.name }),
         });
         const j = await r.json();
         if (r.ok && j.previewUrl) {
@@ -186,7 +186,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
       const buf = await f.arrayBuffer();
       const r = await fetch(`/api/digital/preview?name=${encodeURIComponent(f.name)}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
+        body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
       });
       const j = await r.json();
       if (r.ok && j.previewUrl) {
@@ -796,7 +796,7 @@ export function DigitalVersionForm({ product, onDone }: { product: DigitalProduc
       const buf = await f.arrayBuffer();
       const r = await fetch(`/api/digital/upload?name=${encodeURIComponent(f.name)}&type=${product.type}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ base64: bufToBase64(buf), filename: f.name }),
+        body: JSON.stringify({ base64: _bufToBase64(buf), filename: f.name }),
       });
       const j = await r.json();
       setFileUrl(r.ok && j.fileUrl ? j.fileUrl : "local://" + f.name);
