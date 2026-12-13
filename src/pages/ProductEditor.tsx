@@ -920,6 +920,7 @@ export function ProductEditorPage() {
                 <CategoryPicker 
                 value={draft.category} 
                 sub={draft.subcategory} 
+                excludeDigital={true}
                 onChange={(cat, sb) => {
                   const catObj = CATEGORIES.find(c => c.slug === cat);
                   if (catObj && catObj.group === 'digital') {

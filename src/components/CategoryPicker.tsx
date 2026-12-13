@@ -47,12 +47,15 @@ function computePosition(boxRef: HTMLDivElement | null): { top: number; left: nu
   return { top: rect.bottom + 8, left, width };
 }
 
-export function CategoryPicker({ value, sub, onChange }: { value: string; sub: string; onChange: (category: string, sub: string) => void }) {
+export function CategoryPicker({ value, sub, onChange, excludeDigital }: { value: string; sub: string; onChange: (category: string, sub: string) => void; excludeDigital?: boolean }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [pos, setPos] = useState({ top: 0, left: 0, width: 0 });
   const boxRef = useRef<HTMLDivElement>(null);
-  const current = CATEGORIES.find((c) => c.name === value) || null;
+  const CATEGORIES_FILTERED = excludeDigital
+    ? CATEGORIES.filter((c) => c.group !== "digital")
+    : CATEGORIES;
+  const current = CATEGORIES_FILTERED.find((c) => c.name === value) || null;
 
   /* Позиция вычисляется в layout-эффекте: он выполняется ДО отрисовки,
      поэтому портал появляется сразу на правильном месте, без мигания.
@@ -71,9 +74,9 @@ export function CategoryPicker({ value, sub, onChange }: { value: string; sub: s
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return CATEGORIES;
+    if (!query) return CATEGORIES_FILTERED;
     const words = query.split(/\s+/).filter(Boolean);
-    return CATEGORIES.filter((c) => {
+    return CATEGORIES_FILTERED.filter((c) => {
       const hay = [c.name, GROUP_LABELS[c.group] || c.group, c.desc || "", ...c.subs.map((s) => s.name)];
       return words.every((w) => hay.some((h) => fuzzyMatch(h, w)));
     });
@@ -89,7 +92,7 @@ export function CategoryPicker({ value, sub, onChange }: { value: string; sub: s
     return order.map((g) => [g, map[g]] as [string, typeof CATEGORIES]);
   }, [filtered]);
 
-  const popular = useMemo(() => CATEGORIES.filter((c) => POPULAR_SLUGS.includes(c.slug)), []);
+  const popular = useMemo(() => CATEGORIES_FILTERED.filter((c) => POPULAR_SLUGS.includes(c.slug)), [CATEGORIES_FILTERED]);
   const pick = (name: string) => { onChange(name, ""); setQ(""); setOpen(false); };
 
 
