@@ -477,7 +477,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
   const persistCurrentProduct = async (status: "draft" | "published") => {
     if (!session || session.role !== "seller") throw new Error("Создание доступно только авторизованному продавцу.");
-    const id = editing?.id || draftIdRef.current || `dp_${crypto.randomUUID()}`;
+    const id = editing?.id || draftIdRef.current || `dp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     draftIdRef.current = id;
     setDraftId(id);
     const currentDraft = draftRef.current;
@@ -542,7 +542,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       if (!(price >= 0 && price <= 1_000_000)) e.push("Цена: от 0 до 1 000 000 ₽.");
     }
     if (step === 3) {
-      if (!d.fileUrl && !editing) e.push("Загрузите файл продукта.");
+      if (!d.fileUrl && !editing && !["prompt","skill","agent","subscription","course","ecosystem"].includes(d.type)) e.push("Загрузите файл продукта.");
       if (!d.previewUrl) e.push("Загрузите превью (png/jpg, mp4/webm, 3D-файл или ссылка на демо).");
     }
     if (step === 4 && d.type === "prompt") {
@@ -560,7 +560,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     if (d.description.trim().length < 20 || d.description.trim().length > 2000) e.push("Описание: от 20 до 2000 символов.");
     const price = Number(d.price);
     if (!(price >= 0 && price <= 1_000_000)) e.push("Цена: от 0 до 1 000 000 ₽.");
-    if (!d.fileUrl) e.push("Загрузите приватный файл продукта.");
+    if (!d.fileUrl && !["prompt","skill","agent","subscription","course","ecosystem"].includes(d.type)) e.push("Загрузите приватный файл продукта.");
     if (d.previewMode === "demo") {
       try {
         const demo = new URL(d.demoUrl || d.previewUrl);
