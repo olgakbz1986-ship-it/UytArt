@@ -264,6 +264,11 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               </div>
             </div>
           )}
+                {d.previewMode === "3d" && d.previewUrl && (
+                  <div className="mt-3 w-full h-[200px] rounded-xl border border-line-soft overflow-hidden">
+                    <Model3DViewer url={d.previewUrl} className="w-full h-full" />
+                  </div>
+                )}
 
           {showTypeFields && d.type === "prompt" && (
             <div className="space-y-4 max-w-[560px]">
@@ -779,7 +784,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               </div>
 
               {/* 3D-просмотрщик для 3d_model (Этап 5b) */}
-              {d.type === "3d_model" && d.previewMode === "3d" && d.previewUrl && (
+              {digitalFormatByType[d.type as DigitalProductType]?.previewModes?.includes("3d") && d.previewMode === "3d" && d.previewUrl && (
                 <div className="mt-4">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">3D-просмотр</p>
                   <Model3DViewer url={d.previewUrl} className="w-full h-[300px] rounded-2xl overflow-hidden border border-line-soft" />
