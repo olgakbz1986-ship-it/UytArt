@@ -332,7 +332,15 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const touchX = useRef<number | null>(null);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const draftRef = useRef(d);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
+
+  /* Обновляем draftRef при каждом изменении d */
+  useEffect(() => { draftRef.current = d; }, [d]);
+
+
+
 
   /* предзаполнение при редактировании */
   useEffect(() => {
@@ -369,6 +377,31 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     }, 0);
     return () => clearTimeout(t2);
   }, [open, editId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Автосохранение черновика по эталону (10i-3c) */
+  const autoSaveDraft = () => {
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      const currentDraft = draftRef.current;
+      if (currentDraft.type || currentDraft.title.trim() || currentDraft.description.trim() || currentDraft.fileUrl) {
+        const base = buildDigitalPayload(currentDraft);
+        if (editing) {
+          updateProduct(editing.id, { ...base, status: "draft" } as Partial<DigitalProduct>);
+        } else {
+          createProduct({ ...base, status: "draft" } as Parameters<typeof createProduct>[0]);
+        }
+      }
+    }, 3000);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    autoSaveDraft();
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d]);
 
   if (!open) return null;
 
@@ -413,7 +446,6 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const saveDraft = async () => {
     setBusy(true);
     const base = buildDigitalPayload(d);
-
     let resultId: string | undefined;
     if (editing) {
       const ok = updateProduct(editing.id, { ...base, status: "draft" } as Partial<DigitalProduct>);
@@ -427,6 +459,9 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     setBusy(false);
     onClose(resultId);
   };
+
+
+
 
   const generateAICard = () => {
     const baseBullets = [
