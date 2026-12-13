@@ -527,7 +527,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const _myPurchasesForSubs = useDigitalStore.getState().products.filter((p) => p.ownerId === useAppStore.getState().session?.userId && p.type !== "subscription");
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4"
+    <div className="fixed inset-0 z-[200] bg-black/50 flex items-end sm:items-center justify-center sm:p-4"
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={(e) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 60) swipe(dx < 0 ? 1 : -1); }}>
       <div className="bg-surface w-full h-[100dvh] sm:h-auto sm:max-h-[88vh] sm:rounded-2xl shadow-lift flex flex-col overflow-hidden">
