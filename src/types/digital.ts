@@ -7,7 +7,27 @@ export type DigitalProductType = keyof typeof digitalCatalog.types;
 export const DIGITAL_UPLOAD_LIMIT_BYTES = digitalCatalog.limits.uploadBytes;
 export const DIGITAL_REQUEST_LIMIT_BYTES = digitalCatalog.limits.requestBytes;
 export const PREVIEW_FILE_FORMATS = digitalCatalog.previewFormats;
-export type LicenseType = "personal" | "commercial" | "resell";
+export type LicenseType = "personal" | "commercial" | "extended" | "editorial";
+
+/* ---------- новые типы для Quantiform (Этап 12) ---------- */
+export type ContainerType = "zip" | "pdf" | "license_key" | "shareable_link" | "demo_import" | "external_access";
+
+export interface DeliveryConfig {
+  maxDownloads: number;      /* -1 = unlimited, 5, 10 и т.д. */
+  linkLifetime: "24h" | "7d" | "30d" | "lifetime";
+}
+
+export interface PriceVariants {
+  personal?: number;
+  commercial?: number;
+  extended?: number;
+}
+
+export interface RequiredMedia {
+  gallery: boolean;
+  video: boolean;
+  outputExample: boolean;
+}
 export type DigitalProductStatus = "published" | "archived" | "draft";
 
 export interface DigitalStats {
@@ -37,6 +57,12 @@ export interface DigitalProduct {
   testDriveLimit: number;     /* бесплатных тестов на пару userId+productId, по умолчанию 2 */
   status: DigitalProductStatus;
   createdAt: string;
+  containerType?: ContainerType;
+  deliveryConfig?: DeliveryConfig;
+  priceVariants?: PriceVariants;
+  gallery?: string[];              /* до 10 изображений */
+  videoPreviewUrl?: string;
+  outputExamples?: string[];       /* для промптов */
   updatedAt: string;
 }
 

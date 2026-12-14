@@ -42,7 +42,22 @@
         "demo"
       ],
       "defaultPreviewMode": "demo",
-      "fileRequired": true
+      "fileRequired": true,
+      "containerType": "demo_import",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 10,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": true,
+        "video": false,
+        "outputExample": false
+      }
     },
     "prompt": {
       "label": "Промт / набор промтов",
@@ -64,7 +79,21 @@
         "video"
       ],
       "defaultPreviewMode": "image",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "pdf",
+      "licenseTypes": [
+        "personal",
+        "commercial"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": -1,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": false,
+        "outputExample": true
+      }
     },
     "skill": {
       "label": "Скилл для ИИ-агента",
@@ -86,7 +115,22 @@
         "demo"
       ],
       "defaultPreviewMode": "demo",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "zip",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 10,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": false,
+        "outputExample": true
+      }
     },
     "agent": {
       "label": "Готовый ИИ-агент",
@@ -109,7 +153,21 @@
         "demo"
       ],
       "defaultPreviewMode": "demo",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "license_key",
+      "licenseTypes": [
+        "commercial",
+        "extended"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": -1,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": false,
+        "outputExample": true
+      }
     },
     "subscription": {
       "label": "Подписка на каталог",
@@ -128,7 +186,21 @@
         "demo"
       ],
       "defaultPreviewMode": "image",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "external_access",
+      "licenseTypes": [
+        "personal",
+        "commercial"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": -1,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": false,
+        "outputExample": false
+      }
     },
     "3d_model": {
       "label": "3D-модель",
@@ -148,7 +220,23 @@
         "3d"
       ],
       "defaultPreviewMode": "3d",
-      "fileRequired": true
+      "fileRequired": true,
+      "containerType": "zip",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended",
+        "editorial"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 5,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": true,
+        "video": true,
+        "outputExample": false
+      }
     },
     "software": {
       "label": "Программа / код",
@@ -174,7 +262,22 @@
         "demo"
       ],
       "defaultPreviewMode": "image",
-      "fileRequired": true
+      "fileRequired": true,
+      "containerType": "license_key",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 10,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": true,
+        "video": false,
+        "outputExample": false
+      }
     },
     "game": {
       "label": "Игра / приложение",
@@ -197,7 +300,21 @@
         "demo"
       ],
       "defaultPreviewMode": "video",
-      "fileRequired": true
+      "fileRequired": true,
+      "containerType": "zip",
+      "licenseTypes": [
+        "personal",
+        "commercial"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 5,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": true,
+        "video": true,
+        "outputExample": false
+      }
     },
     "graphics": {
       "label": "Графика / дизайн",
@@ -220,7 +337,23 @@
         "video"
       ],
       "defaultPreviewMode": "image",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "zip",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended",
+        "editorial"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 10,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": true,
+        "video": false,
+        "outputExample": false
+      }
     },
     "music": {
       "label": "Музыка / звук",
@@ -242,7 +375,22 @@
         "video"
       ],
       "defaultPreviewMode": "video",
-      "fileRequired": true
+      "fileRequired": true,
+      "containerType": "zip",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 10,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": true,
+        "outputExample": false
+      }
     },
     "book": {
       "label": "Книга / аудиокнига",
@@ -264,7 +412,20 @@
         "video"
       ],
       "defaultPreviewMode": "image",
-      "fileRequired": true
+      "fileRequired": true,
+      "containerType": "pdf",
+      "licenseTypes": [
+        "personal"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 5,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": false,
+        "outputExample": false
+      }
     },
     "course": {
       "label": "Курс / знания",
@@ -286,7 +447,21 @@
         "demo"
       ],
       "defaultPreviewMode": "video",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "external_access",
+      "licenseTypes": [
+        "personal",
+        "commercial"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": -1,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": true,
+        "video": true,
+        "outputExample": false
+      }
     },
     "ecosystem": {
       "label": "Экосистема / автоматизация",
@@ -307,7 +482,22 @@
         "demo"
       ],
       "defaultPreviewMode": "demo",
-      "fileRequired": false
+      "fileRequired": false,
+      "containerType": "zip",
+      "licenseTypes": [
+        "personal",
+        "commercial",
+        "extended"
+      ],
+      "deliveryLimits": {
+        "maxDownloads": 10,
+        "linkLifetime": "lifetime"
+      },
+      "requiredMedia": {
+        "gallery": false,
+        "video": false,
+        "outputExample": false
+      }
     }
   },
   "categories": {
