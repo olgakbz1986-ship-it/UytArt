@@ -322,9 +322,10 @@ ogrn: string;
   dataSource?: "manual" | "api";
   changeReason?: string;
   auditLog?: AuditEntry[];
-  docs?: Record<string, { fileName: string; size: number; ok: boolean   /* Настройки доставки и установки */
+  docs?: Record<string, { fileName: string; size: number; ok: boolean }>;
+  shopGeoMode?: string;
+  shopGeoCities?: string[];
   deliverySettings?: ShopDeliverySettings;
-}>;
 }
 
 interface SellerRegState {

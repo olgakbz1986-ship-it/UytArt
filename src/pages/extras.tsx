@@ -1012,7 +1012,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
                             onClick={() => {
                               const current = s.shopGeoCities || [];
                               const updated = current.includes(c.name)
-                                ? current.filter((x) => x !== c.name)
+                                ? current.filter((x: string) => x !== c.name)
                                 : current.length < 10 ? [...current, c.name] : current;
                               s.setInfo({ shopGeoCities: updated });
                             }}
@@ -1302,7 +1302,7 @@ export function SellerDashboardPage() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.userId, user?.role]);
-  const [tab, setTab] = useState<"products" | "agent" | "orders" | "responses" | "finance" | "analytics" | "team" | "digital" | "settings" | "buyer-favorites" | "my-orders" | "subscriptions" | "concepts" | "prices" | "buyer-addresses" | "buyer-bonus" | "buyer-complaints">("products");
+  const [tab, setTab] = useState<"products" | "agent" | "orders" | "responses" | "finance" | "analytics" | "team" | "digital" | "settings" | "buyer-favorites" | "my-orders" | "subscriptions" | "concepts" | "prices" | "buyer-addresses" | "buyer-bonus" | "buyer-complaints" | "shipments" | "delivery-requests">("products");
   /* Покупательский тариф продавца (продавец — тоже покупатель): определяет,
      какие покупательские разделы закрыты замком. Правило тарификации то же,
      что в кабинете покупателя (profile.tsx): concepts/prices/custom — с paid-тарифа. */
@@ -1390,9 +1390,12 @@ export function SellerDashboardPage() {
   const setSNotif = usePrefsStore((st) => st.setSellerNotif);
 
   /* редактируемый профиль магазина и мастера */
-  const [sProf, setSProf] = useState({
+  const [sProf, setSProf] = useState<any>({
     shopName: s.shopName, contactName: s.contactName, email: s.email, phone: s.phone, city: s.city,
     masterName: s.masterName, yearsExperience: s.yearsExperience, achievements: s.achievements, businessStory: s.businessStory,
+  shopGeoMode: "city",
+  shopGeoCities: [] as string[],
+  isMaster: s.isMaster ?? false,
   });
   const [sProfSaved, setSProfSaved] = useState(false);
   /* Синхронизация с сервером: при открытии кабинета подтягиваем анкету,
@@ -2417,7 +2420,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                             onClick={() => {
                               const current = sProf.shopGeoCities || [];
                               const updated = current.includes(c.name)
-                                ? current.filter((x) => x !== c.name)
+                                ? current.filter((x: string) => x !== c.name)
                                 : current.length < 10 ? [...current, c.name] : current;
                               setSProf({ ...sProf, shopGeoCities: updated });
                             }}
