@@ -147,7 +147,7 @@ function mount(app, { guard, softGuard, db }) {
         if (title.length < 5 || title.length > 100) return res.status(400).json({ error: "bad_title" });
         if (description.length < 20 || description.length > 2000) return res.status(400).json({ error: "bad_description" });
         if (typeof b.price !== "number" || b.price < 0 || b.price > 1000000) return res.status(400).json({ error: "bad_price" });
-        if (!["personal", "commercial", "resell"].includes(b.licenseType)) return res.status(400).json({ error: "bad_license" });
+        if (!["personal", "commercial", "extended", "editorial"].includes(b.licenseType)) return res.status(400).json({ error: "bad_license" });
         for (const field of typeConfig.requiredFields) {
           const value = b[field];
           const present = Array.isArray(value) ? value.length > 0
@@ -238,7 +238,7 @@ function mount(app, { guard, softGuard, db }) {
           if (typeof merged.title !== "string" || merged.title.trim().length < 5 || merged.title.trim().length > 100) { failure = "bad_title"; return; }
           if (typeof merged.description !== "string" || merged.description.trim().length < 20 || merged.description.trim().length > 2000) { failure = "bad_description"; return; }
           if (typeof merged.price !== "number" || merged.price < 0 || merged.price > 1000000) { failure = "bad_price"; return; }
-          if (!["personal", "commercial", "resell"].includes(merged.licenseType)) { failure = "bad_license"; return; }
+          if (!["personal", "commercial", "extended", "editorial"].includes(merged.licenseType)) { failure = "bad_license"; return; }
           for (const field of typeConfig.requiredFields) {
             const value = merged[field];
             const present = Array.isArray(value) ? value.length > 0

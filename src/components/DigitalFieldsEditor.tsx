@@ -184,7 +184,8 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
         >
           <option value="personal">Личное использование</option>
           <option value="commercial">Коммерческое использование</option>
-          <option value="resell">Перепродажа</option>
+          <option value="extended">Расширенная (перепродажа)</option>
+          <option value="editorial">Редакционная</option>
         </select>
       </Field>
 

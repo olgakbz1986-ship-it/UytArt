@@ -320,7 +320,8 @@ export function getCategoriesByType(type: DigitalProductType): string[] {
 export const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: "Личное использование",
   commercial: "Коммерческое использование",
-  resell: "Перепродажа разрешена",
+  extended: "Расширенная (перепродажа в составе продукта)",
+  editorial: "Редакционная (новости/обзоры)",
 };
 
 /** Разрешённые форматы файлов продукта по типу (валидация мастера создания). */
