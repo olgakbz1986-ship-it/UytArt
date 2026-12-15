@@ -1035,20 +1035,49 @@ function mount(app, ctx) {
 
   /* §4.5 Серверная проверка лимита: читает тариф ИЗ БАЗЫ (не из клиента),
      лимит продавца включает купленные пакеты сверх лимита (§4.5). */
+  async function isFairUseUnlocked(uid) {
+    const r = await db.pool.query(
+      "SELECT 1 FROM seller_fair_use_unlocks WHERE user_id=$1",
+      [uid]
+    );
+    return r.rowCount > 0;
+  }
+
   async function serverCheckLimit(uid, action, meta) {
     meta = meta || {};
     const t = await tariffView(uid);
     const monthKey = new Date().toISOString().slice(0, 7);
-    const d = readAll();
-    const usage = (d.usage || {});
+    const d = isPg() ? {} : readAll();
+    const usage = d.usage || {};
     const ukey = String(uid) + ":" + action + ":" + monthKey;
-    const used = usage[ukey] || 0;
+    let used = usage[ukey] || 0;
+    if (isPg()) {
+      const r = await db.pool.query(
+        "SELECT used FROM seller_usage_counters WHERE user_id=$1 AND action=$2 AND month_key=$3",
+        [uid, action, monthKey]
+      );
+      used = Number(r.rows[0]?.used || 0);
+    }
     switch (action) {
       case "product_create": {
         const limit = t.limits.seller.maxProducts;
         if (!Number.isFinite(limit)) return { allowed: true, limit, used };
-        const products = (d.products || []).filter((p) => String(p.ownerId || p.owner_id) === String(uid) && !p.archived && !p.isDraft);
-        const count = products.length;
+        let count;
+        if (isPg()) {
+          const r = await db.pool.query(
+            `SELECT COUNT(*)::int AS count
+               FROM products p
+               JOIN sellers s ON s.id = p.seller_id
+              WHERE s.user_id = $1
+                AND p.status NOT IN ('archived', 'draft')`,
+            [uid]
+          );
+          count = Number(r.rows[0]?.count || 0);
+        } else {
+          count = (d.products || []).filter((p) =>
+            String(p.ownerId || p.owner_id) === String(uid) && !p.archived && !p.isDraft
+          ).length;
+        }
         return { allowed: count < limit, limit, used: count, reason: count >= limit ? "Лимит товаров тарифа исчерпан (" + limit + "). Улучшите тариф." : null, offer: count >= limit ? packOfferFor(action) : null };
       }
       case "ai_card_gen": {
@@ -1056,7 +1085,10 @@ function mount(app, ctx) {
         if (!Number.isFinite(limit)) {
           /* §2.7: безлимит действует до порога добросовестного использования (1000/мес),
              далее — ручная разблокировка через поддержку. */
-          const fairBlocked = used >= FAIR_USE_THRESHOLD && !((readAll().fairUseUnlocks || {})[String(uid)]);
+          const unlocked = isPg()
+            ? await isFairUseUnlocked(uid)
+            : !!((readAll().fairUseUnlocks || {})[String(uid)]);
+          const fairBlocked = used >= FAIR_USE_THRESHOLD && !unlocked;
           return { allowed: !fairBlocked, limit, used, reason: fairBlocked ? "Достигнут порог добросовестного использования (1000 генераций/мес). Обратитесь в поддержку для разблокировки." : null };
         }
         return { allowed: used < limit, limit, used, reason: used >= limit ? "Лимит AI-генераций на месяц исчерпан (" + limit + ")." : null, offer: used >= limit ? packOfferFor(action) : null };
@@ -1064,7 +1096,10 @@ function mount(app, ctx) {
       case "ai_gen": {
         const limit = t.limits.buyer.aiGens;
         if (!Number.isFinite(limit)) {
-          const fairBlocked = used >= FAIR_USE_THRESHOLD && !((readAll().fairUseUnlocks || {})[String(uid)]);
+          const unlocked = isPg()
+            ? await isFairUseUnlocked(uid)
+            : !!((readAll().fairUseUnlocks || {})[String(uid)]);
+          const fairBlocked = used >= FAIR_USE_THRESHOLD && !unlocked;
           return { allowed: !fairBlocked, limit, used, reason: fairBlocked ? "Достигнут порог добросовестного использования (1000 генераций/мес)." : null };
         }
         return { allowed: used < limit, limit, used, reason: used >= limit ? "Лимит AI-генераций покупателя исчерпан (" + limit + ")." : null, offer: used >= limit ? packOfferFor(action) : null };
@@ -1072,8 +1107,19 @@ function mount(app, ctx) {
       case "market_order": {
         const limit = t.limits.buyer.marketOrders;
         if (!Number.isFinite(limit)) return { allowed: true, limit, used };
-        const orders = (d.custom_orders || []).filter((o) => String(o.user_id) === String(uid) && ["published", "in_progress"].includes(o.status));
-        return { allowed: orders.length < limit, limit, used: orders.length, reason: orders.length >= limit ? "Достигнут лимит активных заказов тарифа (" + limit + ")." : null };
+        let count;
+        if (isPg()) {
+          const r = await db.pool.query(
+            "SELECT COUNT(*)::int AS count FROM custom_orders WHERE user_id=$1 AND status IN ('published','in_progress')",
+            [uid]
+          );
+          count = Number(r.rows[0]?.count || 0);
+        } else {
+          count = (d.custom_orders || []).filter((o) =>
+            String(o.user_id) === String(uid) && ["published", "in_progress"].includes(o.status)
+          ).length;
+        }
+        return { allowed: count < limit, limit, used: count, reason: count >= limit ? "Достигнут лимит активных заказов тарифа (" + limit + ")." : null };
       }
       case "price_watch": {
         const limit = t.limits.buyer.priceWatches;
@@ -1097,10 +1143,20 @@ function mount(app, ctx) {
     }
   }
   async function serverConsumeLimit(uid, action) {
-    if (action === "product_create" || action === "market_order") return; /* считаются по объектам, не счётчиком */
+    if (action === "product_create" || action === "market_order") return;
+    const monthKey = new Date().toISOString().slice(0, 7);
+    if (isPg()) {
+      await db.pool.query(
+        `INSERT INTO seller_usage_counters (user_id, action, month_key, used, updated_at)
+         VALUES ($1, $2, $3, 1, now())
+         ON CONFLICT (user_id, action, month_key)
+         DO UPDATE SET used = seller_usage_counters.used + 1, updated_at = now()`,
+        [uid, action, monthKey]
+      );
+      return;
+    }
     const d = readAll();
     if (!d.usage) d.usage = {};
-    const monthKey = new Date().toISOString().slice(0, 7);
     const ukey = String(uid) + ":" + action + ":" + monthKey;
     d.usage[ukey] = (d.usage[ukey] || 0) + 1;
     writeAll(d);
@@ -1662,21 +1718,46 @@ function mount(app, ctx) {
     try {
       const t = await tariffView(req.userId);
       const monthKey = new Date().toISOString().slice(0, 7);
-      const d = readAll();
-      const usage = d.usage || {};
-      const used = (usage[String(req.userId) + ":ai_gen:" + monthKey] || 0) + (usage[String(req.userId) + ":ai_card_gen:" + monthKey] || 0);
+      let used;
+      let fair;
+      if (isPg()) {
+        const r = await db.pool.query(
+          "SELECT COALESCE(SUM(used),0)::int AS used FROM seller_usage_counters WHERE user_id=$1 AND month_key=$2 AND action IN ('ai_gen','ai_card_gen')",
+          [req.userId, monthKey]
+        );
+        used = Number(r.rows[0]?.used || 0);
+        fair = await isFairUseUnlocked(req.userId);
+      } else {
+        const d = readAll();
+        const usage = d.usage || {};
+        used = (usage[String(req.userId) + ":ai_gen:" + monthKey] || 0) +
+          (usage[String(req.userId) + ":ai_card_gen:" + monthKey] || 0);
+        fair = d.fairUseUnlocks && d.fairUseUnlocks[String(req.userId)];
+      }
       const unlimited = !Number.isFinite(t.limits.seller.aiCardGens) || !Number.isFinite(t.limits.buyer.aiGens);
-      const fair = d.fairUseUnlocks && d.fairUseUnlocks[String(req.userId)];
       res.json({ ok: true, threshold: FAIR_USE_THRESHOLD, used, unlimited, blocked: unlimited && used >= FAIR_USE_THRESHOLD && !fair, manually_unlocked: !!fair });
     } catch (e) { console.error("[FAIR USE]", e); res.status(500).json({ error: "server" }); }
   });
   app.post("/api/limits/fair-use/unlock", guard, async (req, res) => {
     try {
       const _r = await requireFeature(req.userId, "seller", "weeklyReport"); /* ручная разблокировка — через менеджерскую линию поддержки */
-      const d = readAll();
-      if (!d.fairUseUnlocks) d.fairUseUnlocks = {};
-      d.fairUseUnlocks[String(req.userId)] = { unlocked_at: new Date().toISOString(), via: "manual_support" };
-      writeAll(d);
+      if (isPg()) {
+        await db.pool.query(
+          `INSERT INTO seller_fair_use_unlocks (user_id, unlocked_at, via)
+           VALUES ($1, now(), 'manual_support')
+           ON CONFLICT (user_id)
+           DO UPDATE SET unlocked_at=now(), via='manual_support'`,
+          [req.userId]
+        );
+      } else {
+        const d = readAll();
+        if (!d.fairUseUnlocks) d.fairUseUnlocks = {};
+        d.fairUseUnlocks[String(req.userId)] = {
+          unlocked_at: new Date().toISOString(),
+          via: "manual_support"
+        };
+        writeAll(d);
+      }
       res.json({ ok: true, unlocked: true });
     } catch (e) { console.error("[FAIR USE UNLOCK]", e); res.status(500).json({ error: "server" }); }
   });
