@@ -275,7 +275,7 @@ function packOfferFor(action) {
 }
 
 function mount(app, ctx) {
-  const { guard, db } = ctx;
+  const { guard, db, repo } = ctx;
 
   /* БЛОК 2, Пункт 2.1: хелпер валидации — вызывается ПЕРВОЙ строкой каждого
      обработчика, принимающего данные клиента. safeParse → при !success сразу
@@ -1571,22 +1571,33 @@ function mount(app, ctx) {
         const price = Number(String(rec.price).replace(/[^\d.]/g, ""));
         if (!(price > 0)) errs.push("цена должна быть числом > 0");
         const stock = Number(rec.stock || 0);
-        if (!Number.isFinite(stock) || stock < 0) errs.push("остаток — целое ≥ 0");
+        if (!Number.isInteger(stock) || stock < 0) errs.push("остаток — целое ≥ 0");
         if (errs.length) rows.push({ line: i + 1, ok: false, errors: errs, raw: lines[i] });
         else {
           rows.push({ line: i + 1, ok: true });
-          accepted.push({ id: "sp-imp-" + crypto.randomUUID().slice(0, 8), name: rec.name, categoryId: rec.category, price, stock, material: rec.material, description: rec.description, ownerId: String(req.userId), createdAt: new Date().toISOString(), import_batch: header.length });
+          accepted.push({
+            id: crypto.randomUUID(),
+            name: rec.name,
+            category: rec.category,
+            price,
+            stock,
+            material: rec.material || null,
+            description: rec.description || "",
+            status: "active",
+            media: []
+          });
         }
       }
-      const d = readAll();
-      if (!d.products) d.products = [];
-      /* лимит товаров проверяется на сервере по каждой строке (§1.5/§2.4) */
+      if (!repo || typeof repo.upsertProduct !== "function") {
+        throw new Error("product_repository_unavailable");
+      }
       const lim = await serverCheckLimit(req.userId, "product_create", {});
       const capLeft = Number.isFinite(lim.limit) ? Math.max(0, lim.limit - lim.used) : accepted.length;
       const stored = accepted.slice(0, capLeft);
       const overflow = accepted.slice(capLeft);
-      d.products.push(...stored.map((p) => ({ ...p })));
-      writeAll(d);
+      for (const product of stored) {
+        await repo.upsertProduct(product, req.userId, { notify: false });
+      }
       res.json({ ok: true, report: { total_lines: lines.length - 1, imported: stored.length, rejected: rows.filter((r) => !r.ok).length, over_limit: overflow.length, rows }, limit: { limit: lim.limit, used: lim.used + stored.length } });
     } catch (e) { console.error("[IMPORT]", e); res.status(500).json({ error: "server" }); }
   });

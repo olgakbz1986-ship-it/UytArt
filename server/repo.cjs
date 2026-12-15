@@ -1138,21 +1138,21 @@ module.exports = function createRepo(options) {
       if (existing.rows[0]) {
         const upd = await pg().query(
           `UPDATE products SET name=$2, description=$3, price=$4, "group"=$5, category=$6,
-                                 geography=$7, status=$8, media=$9, city=$10, updated_at=now()
+                                 geography=$7, status=$8, media=$9, city=$10, stock=$11, material=$12, updated_at=now()
             WHERE id=$1 RETURNING *`,
           [p.id, name, p.description || "", p.price || 0, p.group || null, p.category || null,
             JSON.stringify(p.geography || null), p.status || "active",
-            JSON.stringify(p.media || []), cleanCity || seller.city || null]);
+            JSON.stringify(p.media || []), cleanCity || seller.city || null, Number(p.stock || 0), p.material || null]);
         return { product: upd.rows[0], isNew: false, notifications: null };
       }
       return tx(async (client) => {
         const ins = await client.query(
-          `INSERT INTO products (id, seller_id, name, description, price, "group", category, geography, status, media, city)
-           VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          `INSERT INTO products (id, seller_id, name, description, price, "group", category, geography, status, media, city, stock, material)
+           VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
            RETURNING *`,
           [isUuid(String(p.id)) ? String(p.id) : null, sid, name, p.description || "", p.price || 0,
             p.group || null, p.category || null, JSON.stringify(p.geography || null),
-            p.status || "active", JSON.stringify(p.media || []), cleanCity || seller.city || null]);
+            p.status || "active", JSON.stringify(p.media || []), cleanCity || seller.city || null, Number(p.stock || 0), p.material || null]);
         const prod = ins.rows[0];
         const link = "/catalog?q=" + encodeURIComponent(name);
         const notify = opts.notify !== false

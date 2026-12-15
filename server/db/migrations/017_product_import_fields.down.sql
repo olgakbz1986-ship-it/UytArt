@@ -1,0 +1,3 @@
+ALTER TABLE products
+  DROP COLUMN IF EXISTS material,
+  DROP COLUMN IF EXISTS stock;

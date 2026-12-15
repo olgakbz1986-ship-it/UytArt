@@ -248,7 +248,7 @@ async function resolveSession(req, res) {
 /* Общий контекст для тарифного модуля (ЭТАП 1): tariffView доступен
    маршрутам авторизации, а serverCheckLimit — потребляющим операциям.
    cfg — единый источник секретов/настройки (БЛОК 1, Пункт 1.1). */
-const tariffsCtx = { guard: null, db: null, cfg };
+const tariffsCtx = { guard: null, db: null, cfg, repo };
 const profileOf = (r) => ({ id: r.id, email: r.email, name: r.name, phone: r.phone, role: r.role, legal_type: r.legal_type, tier: r.tier, avatar_url: r.avatar_url });
 async function guard(req, res, next) {
   const uid = await resolveSession(req, res);
