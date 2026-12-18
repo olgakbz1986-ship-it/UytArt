@@ -54,6 +54,7 @@ export const emptyDraft = () => ({
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
   deliveryConfig: null as { maxDownloads: number; linkLifetime: string } | null,
   priceVariants: null as { personal?: number; commercial?: number; extended?: number } | null,
+  gallery: [] as string[], videoPreviewUrl: "", outputExamples: [] as string[],
   previewMode: "image" as "image" | "video" | "demo" | "3d",
   step: 1,
   containerType: "",
@@ -877,6 +878,22 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               <SummaryRow l="Файл продукта" v={d.fileName || (editing ? "текущий" : "не загружен")} />
               <SummaryRow l="Превью" v={d.previewName || (editing ? "текущее" : "не загружено")} />
               {(d.type === "prompt" || d.type === "agent") && <SummaryRow l="Тест-драйвов бесплатно" v={String(d.testDriveLimit)} />}
+              {d.containerType && CONTAINER_META[d.containerType] && (
+                <SummaryRow l="Контейнер" v={`${CONTAINER_META[d.containerType].icon} ${CONTAINER_META[d.containerType].label}`} />
+              )}
+              {d.deliveryConfig && (
+                <SummaryRow l="Доставка" v={`Лимит: ${d.deliveryConfig.maxDownloads === -1 ? "Безлимит" : d.deliveryConfig.maxDownloads + " скач."}, Ссылка: ${d.deliveryConfig.linkLifetime === "lifetime" ? "Бессрочно" : d.deliveryConfig.linkLifetime}`} />
+              )}
+              {d.priceVariants && (d.priceVariants.personal || d.priceVariants.commercial || d.priceVariants.extended) && (
+                <SummaryRow l="Варианты цены" v={`P: ${d.priceVariants.personal || "—"} / C: ${d.priceVariants.commercial || "—"} / E: ${d.priceVariants.extended || "—"} ₽`} />
+              )}
+              {(d.gallery?.length > 0 || d.videoPreviewUrl || d.outputExamples?.filter(Boolean).length > 0) && (
+                <SummaryRow l="Доп. медиа" v={[
+                  d.gallery?.length > 0 ? `Галерея: ${d.gallery.length}` : null,
+                  d.videoPreviewUrl ? "Видео" : null,
+                  d.outputExamples?.filter(Boolean).length > 0 ? `Примеры: ${d.outputExamples.filter(Boolean).length}` : null
+                ].filter(Boolean).join(", ")} />
+              )}
               <p className="text-[12px] text-ink-mute pt-2">После публикации файл продукта хранится в приватной зоне и выдаётся покупателям только через временную ссылку (15 минут) после подтверждения оплаты.</p>
 
               {/* Живой предпросмотр карточки (Этап 3.3b) */}
