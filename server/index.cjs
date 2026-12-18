@@ -2345,6 +2345,8 @@ require("./ai-designer.cjs").mount(app, { guard, db });
 
 /* Цифровые продукты: /api/digital/* (загрузка, presigned-скачивание, покупки, подписки) */
 const digital = require("./digital.cjs");
+const ordersRouter = require("./orders.cjs");
+app.use("/api/orders", ordersRouter);
 const { writeSeg } = digital;
 digital.setNotifySink(createNotification); // переиспользуем существующую систему уведомлений + email
 require("./subscriptions.cjs")(app, { JWT_SECRET }, repo);

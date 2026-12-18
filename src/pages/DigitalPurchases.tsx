@@ -1,38 +1,79 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useDigitalStore } from "../lib/digital";
 import { useAppStore } from "../lib/store";
 import { Btn } from "../components/ui";
-import type { DigitalPurchase, DigitalProduct } from "../types/digital";
+import type { DigitalProduct } from "../types/digital";
+
+interface OrderPurchase {
+  id: string;
+  productId: string;
+  productTitle: string;
+  productType: string;
+  price: number;
+  purchasedAt: string;
+  downloadToken: string | null;
+  maxDownloads: number;
+  downloadCount: number;
+  downloadExpiresAt: number | null;
+  canDownload: boolean;
+  product?: DigitalProduct;
+}
 
 export function DigitalPurchasesPage() {
   const session = useAppStore((s) => s.session);
-  const purchases = useDigitalStore((s) => s.purchases);
-  const products = useDigitalStore((s) => s.products);
-  const [myPurchases, setMyPurchases] = useState<Array<DigitalPurchase & { product?: DigitalProduct }>>([]);
-  const [loading, setLoading] = useState(true);
+  const [orders, setOrders] = useState<OrderPurchase[]>([]);
+  const [loading, setLoading] = useState(!!session?.userId);
 
   useEffect(() => {
     if (!session?.userId) {
-      const _t = setTimeout(() => { setLoading(false); }, 0);
       return;
     }
-    // Фильтруем покупки текущего пользователя
-    const filtered = purchases
-      .filter((p) => p.userId === session.userId)
-      .map((p) => ({
-        ...p,
-        product: products.find((prod) => prod.id === p.productId),
-      }))
-      .sort((a, b) => new Date(b.purchasedAt).getTime() - new Date(a.purchasedAt).getTime());
-    const _t2 = setTimeout(() => {
-      setMyPurchases(filtered);
-      setLoading(false);
-    }, 0);
-  }, [session?.userId, purchases, products]);
 
-  const handleDownload = (productId: string) => {
-    window.open(`/api/digital/${productId}/download`, "_blank");
+    
+    const fetchOrders = async () => {
+      try {
+        const res = await fetch(`/api/orders/my-purchases?userId=${session.userId}`);
+        if (res.ok) {
+          const data = await res.json();
+          setOrders(data.orders || []);
+        }
+      } catch (e) {
+        console.error("Failed to fetch orders", e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchOrders();
+  }, [session?.userId]);
+
+  const handleDownload = async (order: OrderPurchase) => {
+    if (!order.downloadToken) {
+      alert("Токен скачивания отсутствует. Обратитесь в поддержку.");
+      return;
+    }
+    if (!order.canDownload) {
+      alert("Срок действия ссылки истёк или лимит скачиваний исчерпан.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/orders/download/${order.downloadToken}`);
+      if (!res.ok) {
+        const err = await res.json();
+        if (err.error === 'link_expired') alert("Срок действия ссылки истёк.");
+        else if (err.error === 'download_limit_reached') alert("Лимит скачиваний исчерпан.");
+        else alert("Ошибка скачивания: " + (err.error || 'unknown'));
+        return;
+      }
+      const data = await res.json();
+      if (data.fileUrl) {
+        window.location.assign(data.fileUrl);
+      }
+    } catch (e) {
+      console.error("Download failed", e);
+      alert("Не удалось начать загрузку.");
+    }
   };
 
   const handleViewContent = (productId: string) => {
@@ -56,7 +97,7 @@ export function DigitalPurchasesPage() {
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
       <h1 className="font-display font-bold text-[28px] text-ink mb-6">Мои цифровые покупки</h1>
 
-      {myPurchases.length === 0 ? (
+      {orders.length === 0 ? (
         <div className="bg-surface border border-dashed border-line rounded-2xl p-10 text-center">
           <p className="text-[40px] mb-2">🛒</p>
           <p className="font-display font-bold text-[18px] text-ink mb-1">Пока нет покупок</p>
@@ -65,11 +106,11 @@ export function DigitalPurchasesPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {myPurchases.map((p) => (
-            <div key={p.id} className="bg-surface border border-line-soft rounded-2xl shadow-card p-4 flex gap-4 flex-wrap sm:flex-nowrap items-start">
+          {orders.map((order) => (
+            <div key={order.id} className="bg-surface border border-line-soft rounded-2xl shadow-card p-4 flex gap-4 flex-wrap sm:flex-nowrap items-start">
               <div className="w-20 h-20 shrink-0 rounded-xl overflow-hidden bg-line-soft flex items-center justify-center text-[26px]">
-                {p.product?.previewUrl ? (
-                  <img src={p.product.previewUrl} alt="" className="w-full h-full object-cover" />
+                {order.product?.previewUrl ? (
+                  <img src={order.product.previewUrl} alt="" className="w-full h-full object-cover" />
                 ) : (
                   <span>📦</span>
                 )}
@@ -77,31 +118,39 @@ export function DigitalPurchasesPage() {
               <div className="flex-1 min-w-[220px]">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
                   <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                    {p.product?.type === "site" && "Сайт / шаблон"}
-                    {p.product?.type === "prompt" && "Промт"}
-                    {p.product?.type === "skill" && "Скилл для ИИ"}
-                    {p.product?.type === "agent" && "ИИ-агент"}
-                    {p.product?.type === "subscription" && "Подписка"}
+                    {order.product?.type === "site" && "Сайт / шаблон"}
+                    {order.product?.type === "prompt" && "Промт"}
+                    {order.product?.type === "skill" && "Скилл для ИИ"}
+                    {order.product?.type === "agent" && "ИИ-агент"}
+                    {order.product?.type === "subscription" && "Подписка"}
                   </span>
-                  <span className="text-[11px] text-ink-mute">v{p.product?.version || "1.0"}</span>
+                  <span className="text-[11px] text-ink-mute">v{order.product?.version || "1.0"}</span>
                 </div>
-                <Link to={`/digital/${p.productId}`} className="font-display font-bold text-[15px] text-ink hover:underline leading-snug break-words">
-                  {p.product?.title || "Товар удалён"}
+                <Link to={`/digital/${order.productId}`} className="font-display font-bold text-[15px] text-ink hover:underline leading-snug break-words">
+                  {order.product?.title || "Товар удалён"}
                 </Link>
                 <p className="text-[12px] text-ink-mute mt-1">
-                  Куплено: {new Date(p.purchasedAt).toLocaleDateString("ru-RU")} · {p.product?.price} ₽
+                  Куплено: {new Date(order.purchasedAt).toLocaleDateString("ru-RU")} · {order.product?.price} ₽
                 </p>
+                {order.downloadToken && (
+                  <p className={`text-[11px] mt-1 ${order.maxDownloads !== -1 ? "text-amber-600" : "text-green-600"}`}>
+                    {order.maxDownloads === -1 
+                      ? "∞ Безлимитные скачивания" 
+                      : `Скачиваний: ${order.downloadCount} из ${order.maxDownloads}`}
+                    {order.downloadExpiresAt && ` · До ${new Date(order.downloadExpiresAt).toLocaleDateString("ru-RU")}`}
+                  </p>
+                )}
               </div>
               <div className="flex gap-2 flex-wrap items-start w-full sm:w-auto">
-                <Btn size="sm" variant="primary" onClick={() => handleDownload(p.productId)}>
+                <Btn size="sm" variant="primary" onClick={() => handleDownload(order)}>
                   Скачать
                 </Btn>
-                {(p.product?.type === "prompt" || p.product?.type === "agent") && (
-                  <Btn size="sm" variant="outline" onClick={() => handleViewContent(p.productId)}>
+                {(order.product?.type === "prompt" || order.product?.type === "agent") && (
+                  <Btn size="sm" variant="outline" onClick={() => handleViewContent(order.productId)}>
                     Открыть доступ
                   </Btn>
                 )}
-                <Link to={`/digital/${p.productId}`}>
+                <Link to={`/digital/${order.productId}`}>
                   <Btn size="sm" variant="ghost">Подробнее</Btn>
                 </Link>
               </div>

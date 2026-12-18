@@ -3,6 +3,7 @@ import { useParams, Link, useSearchParams } from "react-router-dom";
 import type { DigitalProduct } from "../types/digital";
 import { digitalFormatByType } from "../types/digital";
 import { Btn } from "../components/ui";
+import { useAppStore } from "../lib/store";
 import { ProductViewCore } from "../components/ProductViewCore";
 
 export function DigitalProductView() {
@@ -12,6 +13,11 @@ export function DigitalProductView() {
   const [product, setProduct] = useState<DigitalProduct | null>(null);
   const [loading, setLoading] = useState(true);
   const [purchased, setPurchased] = useState(false);
+  const [downloadToken, setDownloadToken] = useState<string | null>(null);
+  const [maxDownloads, setMaxDownloads] = useState<number>(-1);
+  const [downloadCount, setDownloadCount] = useState<number>(0);
+  const [downloadExpiresAt, setDownloadExpiresAt] = useState<number | null>(null);
+  const session = useAppStore((s) => s.session);
   const [testDriveResult, setTestDriveResult] = useState<string>("");
   const [testDriveInput, setTestDriveInput] = useState("");
   const [testDriveLoading, setTestDriveLoading] = useState(false);
@@ -37,30 +43,88 @@ export function DigitalProductView() {
   }, [id]);
 
   const handlePurchase = async () => {
-    if (!id) return;
-    const res = await fetch(`/api/digital/${id}/purchase`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({}),
-    });
-    if (res.ok) {
+    if (!id || !product || !session?.userId) {
+      alert("Необходимо войти в систему для покупки.");
+      return;
+    }
+    try {
+      // 1. Создаём заказ
+      const createRes = await fetch(`/api/orders/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          productId: id,
+          buyerId: session.userId,
+          price: product.price,
+          licenseType: product.licenseType,
+          deliveryConfig: product.deliveryConfig,
+          downloadToken,
+          limitInfo,
+        }),
+      });
+      if (!createRes.ok) {
+        const err = await createRes.json().catch(() => null);
+        throw new Error(`create_failed: ${err?.error || createRes.status}`);
+      }
+      const { orderId } = await createRes.json();
+
+      // 2. Имитируем оплату (в dev-режиме) — в продакшене здесь webhook от YooKassa
+      const confirmRes = await fetch(`/api/orders/confirm-payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ orderId, paymentId: `test_${Date.now()}` }),
+      });
+      if (!confirmRes.ok) {
+        const err = await confirmRes.json().catch(() => null);
+        throw new Error(`confirm_failed: ${err?.error || confirmRes.status}`);
+      }
+      const { downloadToken: token } = await confirmRes.json();
+
+      // 3. Сохраняем данные заказа
+      setDownloadToken(token);
+      setMaxDownloads(product.deliveryConfig?.maxDownloads ?? -1);
+      setDownloadCount(0);
+      const lifetime = product.deliveryConfig?.linkLifetime || "lifetime";
+      if (lifetime === "24h") setDownloadExpiresAt(Date.now() + 24 * 60 * 60 * 1000);
+      else if (lifetime === "7d") setDownloadExpiresAt(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      else if (lifetime === "30d") setDownloadExpiresAt(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      else setDownloadExpiresAt(null);
+
       setPurchased(true);
-      alert("Доступ активирован.");
-    } else {
-      const data = await res.json().catch(() => null);
-      alert(`Не удалось оформить покупку (${res.status}: ${data?.error || "unknown"}).`);
+      alert("✓ Покупка оформлена! Токен скачивания получен.");
+    } catch (error) {
+      console.error("[digital view] purchase failed", { id, error });
+      alert(`Не удалось оформить покупку: ${error instanceof Error ? error.message : "unknown"}`);
     }
   };
   const handleDownload = async () => {
-    if (!id) return;
+    if (!downloadToken) {
+      alert("Токен скачивания отсутствует. Сначала оформите покупку.");
+      return;
+    }
+    if (downloadExpiresAt && Date.now() > downloadExpiresAt) {
+      alert("Срок действия ссылки истёк.");
+      return;
+    }
+    if (maxDownloads !== -1 && downloadCount >= maxDownloads) {
+      alert("Лимит скачиваний исчерпан.");
+      return;
+    }
     try {
-      const response = await fetch(`/api/digital/${encodeURIComponent(id)}/download`, { credentials: "include" });
-      const data = await response.json();
-      if (!response.ok || !data.downloadUrl) {
-        throw new Error(`${response.status}: ${data.error || "download_failed"}`);
+      const response = await fetch(`/api/orders/download/${downloadToken}`, { credentials: "include" });
+      if (!response.ok) {
+        const err = await response.json().catch(() => null);
+        if (err?.error === "link_expired") throw new Error("Срок действия ссылки истёк.");
+        if (err?.error === "download_limit_reached") throw new Error("Лимит скачиваний исчерпан.");
+        throw new Error(err?.error || "download_failed");
       }
-      window.location.assign(new URL(data.downloadUrl, window.location.origin).toString());
+      const data = await response.json();
+      if (data.fileUrl) {
+        window.location.assign(data.fileUrl);
+        setDownloadCount((c) => c + 1);
+      }
     } catch (error) {
       console.error("[digital view] download failed", { id, error });
       alert(error instanceof Error ? `Не удалось скачать файл (${error.message}).` : "Не удалось скачать файл.");
@@ -100,6 +164,12 @@ export function DigitalProductView() {
 
   if (loading) return <div className="max-w-[1280px] mx-auto px-4 py-16">Загрузка...</div>;
   if (!product) return <div className="max-w-[1280px] mx-auto px-4 py-16">Товар не найден</div>;
+
+  const limitInfo = downloadToken ? {
+    maxDownloads,
+    downloadCount,
+    downloadExpiresAt,
+  } : null;
 
   const showTestDrive = digitalFormatByType[product.type]?.hasTestDrive === true && !purchased;
   const previewMode = product.previewMode || "image";
