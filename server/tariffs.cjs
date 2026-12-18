@@ -366,6 +366,127 @@ function mount(app, ctx) {
     return next;
   }
 
+  async function changeSellerLegalType(uid, legalType, profilePatch = {}) {
+    if (!["self_employed", "ip", "ooo"].includes(legalType)) {
+      throw new Error("Недопустимая правовая форма");
+    }
+
+    if (isPg()) {
+      const client = await db.pool.connect();
+
+      try {
+        await client.query("BEGIN");
+
+        const userResult = await client.query(
+          "SELECT id, legal_type, seller_profile FROM users WHERE id=$1 FOR UPDATE",
+          [uid]
+        );
+        const user = userResult.rows[0];
+
+        if (!user) throw new Error("Пользователь не найден");
+
+        const tariffResult = await client.query(
+          "SELECT * FROM account_tariffs WHERE user_id=$1 FOR UPDATE",
+          [uid]
+        );
+
+        const currentTariff = tariffResult.rows[0] || {};
+        const sellerPlanId = currentTariff.seller_plan_id || "free";
+        const buyerPlanId = currentTariff.buyer_plan_id || "free";
+        const rate = commissionRateOf(legalType, sellerPlanId);
+
+        const profile = {
+          ...(user.seller_profile || {}),
+          ...profilePatch,
+          legalType,
+          ...(rate != null ? { commissionRate: rate } : {}),
+        };
+
+        await client.query(
+          "UPDATE users SET legal_type=$2, seller_profile=$3::jsonb, updated_at=now() WHERE id=$1",
+          [uid, legalType, JSON.stringify(profile)]
+        );
+
+        await client.query(
+          `INSERT INTO account_tariffs
+            (user_id, legal_type, seller_plan_id, buyer_plan_id, commission_rate, updated_at)
+           VALUES ($1,$2,$3,$4,$5,now())
+           ON CONFLICT (user_id) DO UPDATE SET
+             legal_type=EXCLUDED.legal_type,
+             seller_plan_id=EXCLUDED.seller_plan_id,
+             buyer_plan_id=EXCLUDED.buyer_plan_id,
+             commission_rate=EXCLUDED.commission_rate,
+             updated_at=now()`,
+          [uid, legalType, sellerPlanId, buyerPlanId, rate]
+        );
+
+        await client.query("COMMIT");
+
+        return {
+          ok: true,
+          legalType,
+          commissionRate: rate,
+          sellerPlanId,
+          buyerPlanId,
+          profile,
+        };
+      } catch (error) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          // Сохраняем исходную ошибку транзакции.
+        }
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    const data = readAll();
+    const user = (data.users || []).find((item) => item.id === uid);
+
+    if (!user) throw new Error("Пользователь не найден");
+
+    if (!data.tariffs) data.tariffs = {};
+
+    const currentTariff = data.tariffs[String(uid)] || {};
+    const sellerPlanId = currentTariff.seller_plan_id || "free";
+    const buyerPlanId = currentTariff.buyer_plan_id || "free";
+    const rate = commissionRateOf(legalType, sellerPlanId);
+
+    const profile = {
+      ...(user.seller_profile || {}),
+      ...profilePatch,
+      legalType,
+      ...(rate != null ? { commissionRate: rate } : {}),
+    };
+
+    const nextTariff = {
+      ...currentTariff,
+      user_id: String(uid),
+      legal_type: legalType,
+      seller_plan_id: sellerPlanId,
+      buyer_plan_id: buyerPlanId,
+      commission_rate: rate,
+      updated_at: new Date().toISOString(),
+    };
+
+    user.legal_type = legalType;
+    user.seller_profile = profile;
+    data.tariffs[String(uid)] = nextTariff;
+
+    writeAll(data);
+
+    return {
+      ok: true,
+      legalType,
+      commissionRate: rate,
+      sellerPlanId,
+      buyerPlanId,
+      profile,
+    };
+  }
+
   async function tariffView(uid) {
     let row = await getTariffRow(uid);
     if (!row) {
@@ -387,7 +508,7 @@ function mount(app, ctx) {
     try { syncProfileCommission(uid, lt, sp, rate); } catch (e) { console.error("[COMMISSION SYNC]", e); }
     /* ЭТАП 4 (§4.3): цена текущего тарифа с дедушкиной оговоркой —
        считается на сервере по данным подписки в базе, а не на клиенте. */
-    const subs = subscriptionOf(uid);
+    const subs = await subscriptionOf(uid);
     const priceInfo = sellerPlanPrice(lt, sp, subs.paid ? { activeSinceIso: subs.paid.periodStart, grandfatherFromIso: subs.grandfatherFrom } : null);
     return {
       accountId: String(uid),
@@ -395,7 +516,7 @@ function mount(app, ctx) {
       sellerPlanId: sp,
       buyerPlanId: bp,
       commissionRate: rate,
-      limits: { seller: sellerLimitsOfWithPacks(lt, sp, uid), buyer: buyerLimitsOf(bp) },
+      limits: { seller: await sellerLimitsOfWithPacks(lt, sp, uid), buyer: buyerLimitsOf(bp) },
       /* ЭТАП 5: серверная сетка возможностей — источник истины для гейтинга
          премиальных функций (аудит описание↔код = 0 расхождений). */
       features: {
@@ -422,18 +543,16 @@ function mount(app, ctx) {
     if (!d.subscriptions) d.subscriptions = {}; /* uid -> { paid, packs, grandfatherFrom } */
     return d;
   }
-  function subscriptionOf(uid) {
-    const d = subscriptionsSeg();
-    return d.subscriptions[String(uid)] || { paid: null, packs: {}, grandfatherFrom: PRICE_REVISION_EFFECTIVE_AT };
+  async function subscriptionOf(uid) {
+    const stored = await repo.getSubscriptionState(String(uid));
+    return stored || { paid: null, packs: {}, grandfatherFrom: PRICE_REVISION_EFFECTIVE_AT };
   }
-  function saveSubscription(uid, sub) {
-    const d = subscriptionsSeg();
-    d.subscriptions[String(uid)] = sub;
-    writeAll(d);
+  async function saveSubscription(uid, sub) {
+    return repo.saveSubscriptionState(String(uid), sub);
   }
   /** Активные бусты пакетов этого месяца: { product_slots: N, ai_gen_packs: N } */
-  function packBoosts(uid) {
-    const sub = subscriptionOf(uid);
+  async function packBoosts(uid) {
+    const sub = await subscriptionOf(uid);
     const monthKey = new Date().toISOString().slice(0, 7);
     const out = { product_slots: 0, ai_gen_packs: 0 };
     for (const [packId, info] of Object.entries(sub.packs || {})) {
@@ -447,9 +566,9 @@ function mount(app, ctx) {
   }
   /* Лимит продавца = сетка тарифа + активные купленные пакты (§4.5:
      пакеты реально открывают лимит, причём на СЕРВЕРЕ). */
-  function sellerLimitsOfWithPacks(legalType, planId, uid) {
+  async function sellerLimitsOfWithPacks(legalType, planId, uid) {
     const base = sellerLimitsOf(legalType, planId);
-    const b = packBoosts(uid);
+    const b = await packBoosts(uid);
     const add = (v, n) => (!Number.isFinite(v) ? v : v + n);
     return { maxProducts: add(base.maxProducts, b.product_slots), aiCardGens: add(base.aiCardGens, b.ai_gen_packs) };
   }
@@ -468,45 +587,74 @@ function mount(app, ctx) {
   }
 
   /* ---------- финансовый журнал и чеки (сегмент finance) ---------- */
-  function financeSeg() {
-    const d = readAll();
-    if (!d.finance) d.finance = { ledger: [], receipts: [] };
-    return d;
+
+  /* ---------- постоянное хранилище платежей и финансовых документов ---------- */
+  async function findPayment(id) {
+    return repo.getPayment(String(id));
   }
-  function financeLedgerPush(uid, entry) {
-    const d = financeSeg();
-    d.finance.ledger.push({ id: "fl-" + crypto.randomUUID(), account_id: String(uid), ts: new Date().toISOString(), ...entry });
-    writeAll(d);
+
+  async function createPayment(payment) {
+    return repo.createPayment(payment);
   }
-  function financeIssueReceipt(uid, payment) {
-    const d = financeSeg();
+
+  async function savePayment(payment) {
+    return repo.savePayment(payment);
+  }
+
+  async function finalizePaid(p) {
+    const paid = Object.assign({}, p, {
+      status: "succeeded",
+      paid_at: p.paid_at || new Date().toISOString(),
+    });
+
+    const ledgerEntry = {
+      id: "fl-" + crypto.randomUUID(),
+      account_id: String(paid.user_id),
+      ts: paid.paid_at,
+      type: paid.kind === "seller_subscription" ? "subscription_income"
+        : paid.kind === "overlimit_pack" ? "pack_income"
+        : "registration_fee_income",
+      amount: paid.amount,
+      payment_id: paid.id,
+      comment: (paid.kind === "seller_subscription" ? "Подписка на тариф"
+        : paid.kind === "overlimit_pack" ? "Пакет сверх лимита"
+        : "Разовый регистрационный взнос")
+        + " · " + paid.legal_type + " · способ: " + paid.method
+        + (paid.credit_applied ? " · зачтено: " + paid.credit_applied + " ₽" : ""),
+    };
+
     const receipt = {
       id: "rcp-" + crypto.randomUUID(),
-      fn_number: "99" + String(Math.floor(1e7 + Math.random() * 9e7)), /* Мок ФН: в prod — номер фискального документа ФН */
+      fn_number: "99" + String(Math.floor(1e7 + Math.random() * 9e7)),
       fd_number: Math.floor(1e5 + Math.random() * 9e5),
       type: "income",
-      tax_system: payment.legal_type === "self_employed" ? "НПД" : "УСН",
+      tax_system: paid.legal_type === "self_employed" ? "НПД" : "УСН",
       fiscal_provider: process.env.FN_PROVIDER || "mock-fn",
-      amount: payment.amount,
-      payment_method: payment.method,
-      purpose: payment.purpose,
-      account_id: String(uid),
-      payment_id: payment.id,
-      issued_at: new Date().toISOString(),
+      amount: paid.amount,
+      payment_method: paid.method,
+      purpose: paid.purpose,
+      account_id: String(paid.user_id),
+      payment_id: paid.id,
+      issued_at: paid.paid_at,
     };
-    d.finance.receipts.push(receipt);
-    writeAll(d);
-    return receipt;
-  }
-  function findPayment(id) {
-    const d = readAll();
-    return ((d.payments || {})[String(id)]) || null;
-  }
-  function savePayment(p) {
-    const d = readAll();
-    if (!d.payments) d.payments = {};
-    d.payments[String(p.id)] = p;
-    writeAll(d);
+
+    const result = await repo.finalizePayment(paid, ledgerEntry, receipt);
+    Object.assign(p, paid);
+
+    if (paid.kind === "seller_subscription") {
+      await activateSubscription(paid);
+    } else if (paid.kind === "overlimit_pack") {
+      await activatePack(paid);
+    }
+
+    const rate = commissionRateOf(paid.legal_type, paid.plan_id || "free");
+    if (rate != null) {
+      await upsertTariffRow(paid.user_id, {
+        legal_type: paid.legal_type,
+        commission_rate: rate,
+      });
+    }
+    return result.receipt || receipt;
   }
 
   /* ---------- платёжный провайдер (ЮKassa; мок при отсутствии ключей) ---------- */
@@ -514,25 +662,23 @@ function mount(app, ctx) {
      Имена: YOOKASSA_SHOP_ID / YOOKASSA_SECRET_KEY (старые YKASSA_* поддерживаются). */
   const YKASSA_SHOP_ID = cfg.YOOKASSA.shopId || "";
   const YKASSA_SECRET = cfg.YOOKASSA.secretKey || "";
-  /* БЛОК 3, Пункт 3.1: токен платёжного метода (payment_method_token) приходит
-     с клиента — данные карты на наш сервер НЕ попадают (их принимает iframe
-     виджета ЮKassa на стороне клиента). Формат реального токена: pm-XXXX-... */
-  function isRealPmToken(t) {
-    return typeof t === "string" && /^pm-[a-z0-9]+-[a-z0-9]{6,64}$/.test(t);
-  }
-
   async function providerCreatePayment(payment) {
-    /* Уникальный ключ идемпотентности (UUID): при повторной отправке запроса
-       из-за сбоя сети ЮKassa не создаст платёж дважды. Для одного и того же
-       платежа переиспользуем сохранённый ключ (повторный вызов после сбоя). */
-    const idemp = payment.idempotence_key || ("qf-pay-" + crypto.randomUUID());
+    const idemp = payment.idempotence_key || ("qf-pay-" + payment.id);
     payment.idempotence_key = idemp;
+
     if (YKASSA_SHOP_ID && YKASSA_SECRET) {
-      /* В прод-режиме (ключи заданы) обязателен настоящий токен ЮKassa —
-       иначе номер карты был бы собран мимо виджета, что запрещено (§3.1). */
-      if (!isRealPmToken(payment.payment_method_token)) {
-        throw new Error("payment_method_token_required");
+      const method = String(payment.method || "").toLowerCase();
+      const paymentType = method === "card" ? "bank_card" : method === "sbp" ? "sbp" : null;
+      if (!paymentType) throw new Error("unsupported_payment_method");
+
+      const frontendUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "").replace(/\/$/, "");
+      if (!frontendUrl || !/^https:\/\//i.test(frontendUrl)) {
+        throw new Error("frontend_return_url_not_configured");
       }
+      const returnPath = payment.kind === "registration_fee"
+        ? "/seller/register?payment=" + encodeURIComponent(payment.id)
+        : "/plans?paid=" + encodeURIComponent(payment.id);
+
       const resp = await fetch("https://api.yookassa.ru/v3/payments", {
         method: "POST",
         headers: {
@@ -541,53 +687,32 @@ function mount(app, ctx) {
           Authorization: "Basic " + Buffer.from(YKASSA_SHOP_ID + ":" + YKASSA_SECRET).toString("base64"),
         },
         body: JSON.stringify({
-          amount: { value: (payment.amount / 100).toFixed(2), currency: "RUB" }, /* «значение.копейки», напр. 999.00 */
-          capture: true,                                                          /* немедленное списание */
-          payment_method: { type: "bank_card", token: payment.payment_method_token },
-          description: payment.purpose,                                           /* описание платежа */
-          metadata: { payment_id: payment.id, user_id: payment.user_id },
-          confirmation: { type: "embedded", return_url: (process.env.API_URL || "http://localhost:8787") + "/plans?paid=" + payment.id },
+          amount: { value: (payment.amount / 100).toFixed(2), currency: "RUB" },
+          capture: true,
+          payment_method_data: { type: paymentType },
+          description: String(payment.purpose || "Оплата Quantiform").slice(0, 128),
+          metadata: { payment_id: String(payment.id), user_id: String(payment.user_id) },
+          confirmation: { type: "redirect", return_url: frontendUrl + returnPath },
         }),
       });
       if (!resp.ok) throw new Error("yookassa_http_" + resp.status);
       const j = await resp.json();
-      /* Статус провайдера сохраняем на платеже: активация только при succeeded/captured */
+      if (!j.id || !j.confirmation?.confirmation_url) throw new Error("yookassa_confirmation_missing");
       return {
         provider: "yookassa",
         provider_payment_id: j.id,
         provider_status: j.status,
-        confirmation_url: j.confirmation && j.confirmation.confirmation_url,
+        confirmation_url: j.confirmation.confirmation_url,
       };
     }
-    /* DEV/демо-режим: эмуляция инвойса платёжного провайдера.
-       Подтверждение — POST /api/payments/:id/confirm (или webhook-эмуляция). */
-    return { provider: "mock", provider_payment_id: "mock_" + payment.id.slice(0, 8), confirmation_url: "/api/payments/" + payment.id + "/confirm" };
-  }
 
-  /* Успешная оплата: проводка дохода + чек + пересчёт комиссии профиля (§1.2).
-     ЭТАП 4: подписки на тарифы и пакеты сверх лимитов проводят доход,
-     выпускают чек и АКТИВИРУЮТ подписку/пакет в базе. */
-  async function finalizePaid(p) {
-    p.status = "succeeded";
-    p.paid_at = new Date().toISOString();
-    savePayment(p);
-    financeLedgerPush(p.user_id, {
-      type: p.kind === "seller_subscription" ? "subscription_income" : p.kind === "overlimit_pack" ? "pack_income" : "registration_fee_income",
-      amount: p.amount,
-      payment_id: p.id,
-      comment: (p.kind === "seller_subscription" ? "Подписка на тариф" : p.kind === "overlimit_pack" ? "Пакет сверх лимита" : "Разовый регистрационный взнос")
-        + " · " + p.legal_type + " · способ: " + p.method + (p.credit_applied ? " · зачтено: " + p.credit_applied + " ₽" : ""),
-    });
-    const receipt = financeIssueReceipt(p.user_id, p);
-    if (p.kind === "seller_subscription") {
-      await activateSubscription(p);
-    } else if (p.kind === "overlimit_pack") {
-      activatePack(p);
-    }
-    /* Пересчёт комиссии профиля из матрицы комиссий по ОПЛАЧЕННОМУ тарифу */
-    const rate = commissionRateOf(p.legal_type, p.plan_id || "free");
-    if (rate != null) await upsertTariffRow(p.user_id, { legal_type: p.legal_type, commission_rate: rate });
-    return receipt;
+    return {
+      provider: "mock",
+      provider_payment_id: "mock_" + payment.id.slice(0, 8),
+      confirmation_url: payment.kind === "registration_fee"
+        ? (process.env.FRONTEND_URL || "http://localhost:5173") + "/seller/register?payment=" + encodeURIComponent(payment.id)
+        : "/api/payments/" + payment.id + "/confirm",
+    };
   }
 
   /* §4.1/§4.3/§4.4: активация оплаченной подписки продавца.
@@ -595,7 +720,8 @@ function mount(app, ctx) {
      Даунгрейд — доступ к прежнему тарифу сохраняется до конца уже
      оплаченного периода, смена плана откладывается (pendingPlan). */
   async function activateSubscription(p) {
-    const sub = subscriptionOf(p.user_id);
+    const sub = await subscriptionOf(p.user_id);
+    if (sub.paid?.paymentId === p.id || sub.pendingDowngrade?.paymentId === p.id) return;
     const now = new Date();
     const months = p.period === "year" ? 12 : 1;
     const prev = sub.paid;
@@ -618,19 +744,20 @@ function mount(app, ctx) {
       };
       delete sub.pendingDowngrade;
     }
-    saveSubscription(p.user_id, sub);
+    await saveSubscription(p.user_id, sub);
     await upsertTariffRow(p.user_id, { seller_plan_id: p.plan_id });
   }
   /* §4.5: активация пакета сверх лимита на текущий месяц */
-  function activatePack(p) {
-    const sub = subscriptionOf(p.user_id);
+  async function activatePack(p) {
+    const sub = await subscriptionOf(p.user_id);
     if (!sub.packs) sub.packs = {};
     const until = addMonthsIso(new Date().toISOString(), 1);
     const cur = sub.packs[p.pack_id];
+    if (cur?.lastPaymentId === p.id) return;
     const from = cur && cur.until && new Date(cur.until) > new Date() ? cur.until : new Date().toISOString();
     sub.packs[p.pack_id] = { until: addMonthsIso(from, 1), lastPaymentId: p.id, activatedAt: p.paid_at };
     void until;
-    saveSubscription(p.user_id, sub);
+    await saveSubscription(p.user_id, sub);
   }
 
   /* ============================== API ============================== */
@@ -698,18 +825,18 @@ function mount(app, ctx) {
         amount,
         currency: "RUB",
         method,
-        /* БЛОК 3 §3.1: токен платёжного метода ЮKassa (данные карты не хранятся) */
-        payment_method_token: b.paymentMethodToken || null,
         purpose: "Регистрационный взнос · " + legalType + " · " + fee.toLocaleString("ru-RU") + " ₽",
         status: "pending",
         created_at: new Date().toISOString(),
       };
+      payment.idempotence_key = payment.idempotence_key || ("qf-pay-" + payment.id);
+      await createPayment(payment);
       const prov = await providerCreatePayment(payment);
       payment.provider = prov.provider;
       payment.provider_payment_id = prov.provider_payment_id;
       payment.provider_status = prov.provider_status || null;
       payment.confirmation_url = prov.confirmation_url || null;
-      savePayment(payment); /* ключ идемпотентности сохранён внутри payment.idempotence_key */
+      await savePayment(payment);
       /* Если провайдер уже вернул succeeded — проводим оплату сразу;
          pending/canceled/failed — без активации тарифа (§3.1). */
       if (payment.provider_status === "succeeded" || payment.provider_status === "captured") {
@@ -718,9 +845,6 @@ function mount(app, ctx) {
       res.json({ ok: true, payment: { id: payment.id, amount: payment.amount, fee: payment.amount, status: payment.status, confirmation_url: payment.confirmation_url, provider: payment.provider, payment_method_token_used: !!payment.payment_method_token } });
     } catch (e) {
       console.error("[FEE PAYMENT CREATE]", e);
-      if (String(e && e.message) === "payment_method_token_required") {
-        return res.status(400).json({ error: "payment_method_token_required", message: "Оплата возможна только токеном платёжного метода ЮKassa (виджет на стороне клиента); данные карты на сервер не передаются" });
-      }
       res.status(502).json({ error: "provider_unavailable" });
     }
   });
@@ -754,7 +878,7 @@ function mount(app, ctx) {
       const lt = t.legalType;
       const row = planRow(lt, planId);
       if (!row) return res.status(400).json({ error: "bad_plan" });
-      const sub = subscriptionOf(req.userId);
+      const sub = await subscriptionOf(req.userId);
       if (planId === t.sellerPlanId && sub.paid && sub.paid.planId === planId && new Date(sub.paid.periodEnd) > new Date()) {
         return res.status(409).json({ error: "already_active" });
       }
@@ -784,18 +908,18 @@ function mount(app, ctx) {
         amount,
         currency: "RUB",
         method: b.method,
-        /* §3.1: токен платёжного метода ЮKassa вместо данных карты */
-        payment_method_token: b.paymentMethodToken || null,
         purpose: "Подписка · " + lt + "/" + planId + " · " + (isYear ? "год" : "месяц") + (credit ? " (зачёт остатка " + credit + " ₽)" : ""),
         status: "pending",
         created_at: now.toISOString(),
       };
+      payment.idempotence_key = payment.idempotence_key || ("qf-pay-" + payment.id);
+      await createPayment(payment);
       const prov = await providerCreatePayment(payment);
       payment.provider = prov.provider;
       payment.provider_payment_id = prov.provider_payment_id;
       payment.provider_status = prov.provider_status || null;
       payment.confirmation_url = prov.confirmation_url || null;
-      savePayment(payment);
+      await savePayment(payment);
       if (payment.provider_status === "succeeded" || payment.provider_status === "captured") {
         await finalizePaid(payment); /* §3.1: активация только при успехе провайдера */
       }
@@ -832,18 +956,18 @@ function mount(app, ctx) {
         amount: pack.price,
         currency: "RUB",
         method: b.method,
-        /* §3.1: токен платёжного метода ЮKassa вместо данных карты */
-        payment_method_token: b.paymentMethodToken || null,
         purpose: "Пакет сверх лимита · " + pack.title + " · " + pack.price + " ₽",
         status: "pending",
         created_at: new Date().toISOString(),
       };
+      payment.idempotence_key = payment.idempotence_key || ("qf-pay-" + payment.id);
+      await createPayment(payment);
       const prov = await providerCreatePayment(payment);
       payment.provider = prov.provider;
       payment.provider_payment_id = prov.provider_payment_id;
       payment.provider_status = prov.provider_status || null;
       payment.confirmation_url = prov.confirmation_url || null;
-      savePayment(payment);
+      await savePayment(payment);
       if (payment.provider_status === "succeeded" || payment.provider_status === "captured") {
         await finalizePaid(payment); /* активация пакета только при успехе провайдера */
       }
@@ -873,7 +997,83 @@ function mount(app, ctx) {
      включается, когда настроен YOOKASSA_WEBHOOK_SECRET/QF_WEBHOOK_SECRET
      или allowlist IP; без настройки webhook работает только в dev. */
   const WEBHOOK_SECRET = cfg.WEBHOOK.secret || "";
-  const WEBHOOK_IPS = new Set((cfg.WEBHOOK.ips || []).map((s) => String(s).trim()));
+  const WEBHOOK_IPS = (process.env.YOOKASSA_WEBHOOK_IPS
+    ? process.env.YOOKASSA_WEBHOOK_IPS.split(",")
+    : (cfg.WEBHOOK.ips || [])
+  ).map((s) => String(s).trim()).filter(Boolean);
+
+  function webhookIpAllowed(req) {
+    const net = require("node:net");
+    if (!WEBHOOK_IPS.length) return process.env.NODE_ENV !== "production";
+    try {
+      const list = new net.BlockList();
+      for (const entry of WEBHOOK_IPS) {
+        const parts = String(entry).trim().split("/");
+        const family = net.isIP(parts[0]);
+        if (!family) return false;
+        const type = family === 4 ? "ipv4" : "ipv6";
+        if (parts.length === 1) list.addAddress(parts[0], type);
+        else {
+          const prefix = Number(parts[1]);
+          if (!Number.isInteger(prefix) || prefix < 0 || prefix > (family === 4 ? 32 : 128)) return false;
+          list.addSubnet(parts[0], prefix, type);
+        }
+      }
+      const ip = String(req.ip || req.socket?.remoteAddress || "").replace(/^::ffff:/i, "");
+      const family = net.isIP(ip);
+      return !!family && list.check(ip, family === 4 ? "ipv4" : "ipv6");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function fetchVerifiedYooKassaPayment(p) {
+    if (!p || p.provider !== "yookassa" || !p.provider_payment_id) {
+      throw new Error("yookassa_payment_reference_invalid");
+    }
+    if (!YKASSA_SHOP_ID || !YKASSA_SECRET) throw new Error("yookassa_credentials_missing");
+
+    const response = await fetch(
+      "https://api.yookassa.ru/v3/payments/" + encodeURIComponent(p.provider_payment_id),
+      {
+        headers: {
+          Authorization: "Basic " + Buffer.from(YKASSA_SHOP_ID + ":" + YKASSA_SECRET).toString("base64"),
+          Accept: "application/json",
+        },
+      }
+    );
+    if (!response.ok) throw new Error("yookassa_status_http_" + response.status);
+    const actual = await response.json();
+
+    if (String(actual.id || "") !== String(p.provider_payment_id)) {
+      throw new Error("yookassa_payment_id_mismatch");
+    }
+    if (String(actual.metadata?.payment_id || "") !== String(p.id) ||
+        String(actual.metadata?.user_id || "") !== String(p.user_id)) {
+      throw new Error("yookassa_payment_metadata_mismatch");
+    }
+    const amount = Math.round(Number(actual.amount?.value) * 100);
+    if (!Number.isFinite(amount) || amount !== Number(p.amount) ||
+        String(actual.amount?.currency || "") !== "RUB") {
+      throw new Error("yookassa_payment_amount_mismatch");
+    }
+    return actual;
+  }
+
+  async function syncYooKassaPayment(p) {
+    const actual = await fetchVerifiedYooKassaPayment(p);
+    p.provider_status = actual.status || null;
+    if (actual.status === "succeeded" && actual.paid === true) {
+      await finalizePaid(p);
+    } else if (actual.status === "canceled" && p.status === "pending") {
+      p.status = "failed";
+      p.failed_at = new Date().toISOString();
+      await savePayment(p);
+    } else {
+      await savePayment(p);
+    }
+    return actual;
+  }
 
   function verifyWebhookSignature(rawBody, signatureHeader) {
     if (!WEBHOOK_SECRET) return null; /* секрет не задан — проверка не применяется (dev) */
@@ -884,46 +1084,47 @@ function mount(app, ctx) {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  function handleProviderEvent(evt) {
-    /* Возвращает { result } для ответа клиенту; бросает ошибку при сбое обработки */
-    const event = String(evt && evt.event || "");
-    const obj = (evt && evt.object) || evt || {};
-    const pid = (obj.metadata && obj.metadata.payment_id) || obj.payment_id;
-    const providerId = obj.id;
-    const status = obj.status;
-    const p = (pid && findPayment(pid)) || (providerId && (() => {
-      const d = readAll();
-      return Object.values(d.payments || {}).find((x) => x.provider_payment_id === providerId) || null;
-    })()) || null;
+  async function handleProviderEvent(evt) {
+    const obj = (evt && evt.object) || {};
+    const providerId = String(obj.id || "");
+    const paymentId = String(obj.metadata?.payment_id || "");
+    if (!providerId || !paymentId) {
+      return { result: { ok: true, ignored: "missing_provider_reference" }, code: 200 };
+    }
+
+    const p = await findPayment(paymentId);
     if (!p) return { result: { ok: true, ignored: "payment_not_found" }, code: 404 };
-    /* Идемпотентность: успех уже проведён — просто подтверждаем доставку */
-    if (p.status === "succeeded") return { result: { ok: true, idempotent: true, status: p.status }, code: 200 };
-    /* Событие успеха платежа (payment.succeeded / payment.waiting_capture) */
-    if (status === "succeeded" || status === "captured" || event === "payment.succeeded") {
+    if (p.provider !== "yookassa" || String(p.provider_payment_id || "") !== providerId) {
+      log.security("webhook_payment_reference_mismatch", { paymentId, providerId });
+      return { result: { ok: false, error: "payment_reference_mismatch" }, code: 403 };
+    }
+    if (p.status === "succeeded") {
+      return { result: { ok: true, idempotent: true, status: p.status }, code: 200 };
+    }
+
+    const actual = await fetchVerifiedYooKassaPayment(p);
+    p.provider_status = actual.status || null;
+    if (actual.status === "succeeded" && actual.paid === true) {
       return { finalize: p, code: 200 };
     }
-    if (status === "canceled" || event === "payment.canceled" || event === "payment.waiting_for_capture") {
-      /* pending/canceled/failed — БЕЗ активации тарифа (§3.1) */
-      if (event !== "payment.waiting_for_capture") {
-        p.status = "failed";
-        p.provider_status = status || event;
-        p.failed_at = new Date().toISOString();
-        savePayment(p);
-      }
-      return { result: { ok: true, status: p.status }, code: 200 };
+    if (actual.status === "canceled") {
+      p.status = "failed";
+      p.failed_at = new Date().toISOString();
     }
-    return { result: { ok: true, ignored: event || status || "unknown_event" }, code: 200 };
+    await savePayment(p);
+    return {
+      result: { ok: true, status: p.status, provider_status: actual.status || "unknown" },
+      code: 200,
+    };
   }
 
   app.post("/api/webhooks/yookassa", express_raw(), async (req, res) => {
     try {
-      /* 1) allowlist IP провайдера (если настроен) */
-      if (WEBHOOK_IPS.size) {
-        const ip = String(req.ip || "").replace(/^::ffff:/, "");
-        if (!WEBHOOK_IPS.has(ip)) {
-          console.warn("[WEBHOOK] Отклонено: IP " + ip + " не в allowlist ЮKassa");
-          return res.status(403).json({ error: "forbidden_ip" });
-        }
+      if (!webhookIpAllowed(req)) {
+        const missing = !WEBHOOK_IPS.length;
+        console.warn("[WEBHOOK] IP не прошёл allowlist ЮKassa");
+        return res.status(missing && process.env.NODE_ENV === "production" ? 503 : 403)
+          .json({ error: missing ? "webhook_ip_allowlist_not_configured" : "forbidden_ip" });
       }
       /* 2) HMAC-SHA256 от СЫРОГО тела (заголовок: X-Content-Signature /
          X-Signature / Signature / X-Content-SHA-256 — любой из поддерживается) */
@@ -939,7 +1140,7 @@ function mount(app, ctx) {
       /* 3) парсинг и обработка события */
       let evt;
       try { evt = JSON.parse(raw || "{}"); } catch (_) { return res.status(400).json({ error: "bad_json" }); }
-      const handled = handleProviderEvent(evt);
+      const handled = await handleProviderEvent(evt);
       if (handled.finalize) {
         const receipt = await finalizePaid(handled.finalize); /* журнал + чек + активация тарифа */
         return res.status(200).json({ ok: true, status: "succeeded", receipt_id: receipt && receipt.id });
@@ -954,24 +1155,8 @@ function mount(app, ctx) {
 
   /* §1.4 Webhook успеха провайдера (legacy/dev-путь; прод-контур — выше).
      Подпись проверяется так же, если секрет настроен. */
-  app.post("/api/payments/webhook", express_raw(), async (req, res) => {
-    try {
-      const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : String(req.body || "");
-      const sig = req.headers["x-content-signature"] || req.headers["x-signature"] ||
-        req.headers["signature"] || req.headers["x-content-sha-256"];
-      const okSig = verifyWebhookSignature(raw, sig);
-      if (okSig === false) {
-        log.security("webhook_signature_invalid", { route: "/api/payments/webhook", ip: req.ip, hasSignature: !!sig });
-        return res.status(403).json({ error: "bad_signature" });
-      }
-      const evt = raw ? JSON.parse(raw) : {};
-      const handled = handleProviderEvent(evt);
-      if (handled.finalize) {
-        const receipt = await finalizePaid(handled.finalize);
-        return res.status(200).json({ ok: true, status: "succeeded", receipt });
-      }
-      return res.status(handled.code).json(handled.result);
-    } catch (e) { console.error("[PAYMENT WEBHOOK]", e); res.status(500).json({ error: "server" }); }
+  app.post("/api/payments/webhook", express_raw(), (_req, res) => {
+    return res.status(410).json({ error: "legacy_webhook_disabled" });
   });
 
   /* §1.4 Подтверждение оплаты владельцем платежа (dev-путь имитации success).
@@ -979,12 +1164,16 @@ function mount(app, ctx) {
      платёж успешным ровно один раз (идемпотентно). */
   app.post("/api/payments/:id/confirm", guard, async (req, res) => {
     try {
-      const p = findPayment(req.params.id);
+      const p = await findPayment(req.params.id);
       if (!p) return res.status(404).json({ error: "payment_not_found" });
       if (String(p.user_id) !== String(req.userId)) return res.status(403).json({ error: "not_owner" });
+      if (process.env.NODE_ENV === "production" || p.provider !== "mock" ||
+          (YKASSA_SHOP_ID && YKASSA_SECRET)) {
+        return res.status(403).json({ error: "mock_confirmation_only" });
+      }
       if (p.status === "succeeded") {
-        const d = readAll();
-        const rcpt = ((d.finance && d.finance.receipts) || []).find((r) => r.payment_id === p.id) || null;
+        const receipts = await repo.listFinanceReceipts(req.userId, 500);
+        const rcpt = receipts.find((r) => r.payment_id === p.id) || null;
         return res.json({ ok: true, payment: publicPayment(p), already_paid: true, receipt: rcpt });
       }
       if (p.status !== "pending") return res.status(409).json({ error: "payment_" + p.status });
@@ -996,34 +1185,53 @@ function mount(app, ctx) {
   /* §1.4 Отказ от оплаты */
   app.post("/api/payments/:id/fail", guard, async (req, res) => {
     try {
-      const p = findPayment(req.params.id);
+      const p = await findPayment(req.params.id);
       if (!p) return res.status(404).json({ error: "payment_not_found" });
       if (String(p.user_id) !== String(req.userId)) return res.status(403).json({ error: "not_owner" });
+      if (process.env.NODE_ENV === "production" || p.provider !== "mock" ||
+          (YKASSA_SHOP_ID && YKASSA_SECRET)) {
+        return res.status(403).json({ error: "mock_cancellation_only" });
+      }
       if (p.status === "succeeded") return res.status(409).json({ error: "already_paid" });
       p.status = "failed";
       p.failed_at = new Date().toISOString();
-      savePayment(p);
+      await savePayment(p);
       res.json({ ok: true, payment: publicPayment(p) });
     } catch (e) { console.error("[PAYMENT FAIL]", e); res.status(500).json({ error: "server" }); }
   });
 
   /* Статус платежа (клиент опрашивает перед переходом в active) */
   app.get("/api/payments/:id", guard, async (req, res) => {
-    const p = findPayment(req.params.id);
+    let p = await findPayment(req.params.id);
     if (!p) return res.status(404).json({ error: "payment_not_found" });
     if (String(p.user_id) !== String(req.userId)) return res.status(403).json({ error: "not_owner" });
-    const d = readAll();
-    const rcpt = ((d.finance && d.finance.receipts) || []).find((r) => r.payment_id === p.id) || null;
+    if (p.provider === "yookassa" && p.status === "pending") {
+      try {
+        await syncYooKassaPayment(p);
+        // Синхронизация могла изменить платёж и создать финансовые документы.
+        // Повторно читаем источник истины, не возвращаем устаревший объект.
+        p = await findPayment(req.params.id);
+        if (!p) return res.status(404).json({ error: "payment_not_found" });
+      } catch (e) {
+        console.error("[PAYMENT STATUS VERIFY]", e);
+        return res.status(502).json({ error: "provider_status_unavailable" });
+      }
+    }
+    const receipts = await repo.listFinanceReceipts(req.userId, 500);
+    const rcpt = receipts.find((r) => r.payment_id === p.id) || null;
     res.json({ ok: true, payment: publicPayment(p), receipt: rcpt });
   });
 
   /* Финансовый журнал сервера: проводки доходов (взнос виден в журнале с чеком) */
-  app.get("/api/finance/ledger", guard, (req, res) => {
-    const d = readAll();
-    const fin = d.finance || { ledger: [], receipts: [] };
-    const mine = fin.ledger.filter((e) => String(e.account_id) === String(req.userId));
-    const receipts = fin.receipts.filter((r) => String(r.account_id) === String(req.userId));
-    res.json({ ok: true, ledger: mine, receipts });
+  app.get("/api/finance/ledger", guard, async (req, res) => {
+    try {
+      const ledger = await repo.listFinanceLedger(req.userId, 500);
+      const receipts = await repo.listFinanceReceipts(req.userId, 500);
+      res.json({ ok: true, ledger, receipts });
+    } catch (e) {
+      console.error("[FINANCE LEDGER]", e);
+      res.status(500).json({ ok: false, error: "server" });
+    }
   });
 
   /* Публичная справочная информация о взносах (для шага оплаты) */
@@ -1199,11 +1407,6 @@ function mount(app, ctx) {
       /* Пункт 2.1: Zod-валидация до бизнес-логики */
       const b = zod(vld.BUY_PACK, req.body, res);
       if (!b) return;
-      /* БЛОК 3 §3.1: в прод-режиме (ключи ЮKassa заданы) карта оплачивается
-         только токеном paymentMethodToken — данные карты на сервер не приходят */
-      if (cfg.YOOKASSA.configured && !isRealPmToken(b.paymentMethodToken)) {
-        return res.status(400).json({ ok: false, error: "payment_method_token_required", message: "Оплата картой возможна только токеном платёжного метода ЮKassa" });
-      }
       const packType = b.packType;
       const quantity = b.quantity;
       const packId = packType === "products" ? "plus-products-50" : packType === "generations" ? "plus-ai-gens-50" : null;
@@ -1221,18 +1424,18 @@ function mount(app, ctx) {
         amount,
         currency: "RUB",
         method: b.method,
-        /* §3.1: токен платёжного метода ЮKassa вместо данных карты */
-        payment_method_token: b.paymentMethodToken || null,
         purpose: "Пакет сверх лимита · +" + quantity + " " + (packType === "products" ? "слотов товаров" : "AI-генераций") + " · " + amount + " ₽",
         status: "pending",
         created_at: new Date().toISOString(),
       };
+      payment.idempotence_key = payment.idempotence_key || ("qf-pay-" + payment.id);
+      await createPayment(payment);
       const prov = await providerCreatePayment(payment);
       payment.provider = prov.provider;
       payment.provider_payment_id = prov.provider_payment_id;
       payment.provider_status = prov.provider_status || null;
       payment.confirmation_url = prov.confirmation_url || null;
-      savePayment(payment);
+      await savePayment(payment);
       /* В демо-режиме (mock-провайдер) платёж подтверждается сразу;
          с реальным провайдером успех приходит через /api/payments/webhook,
          который вызывает finalizePaid → activatePack тем же путём. */
@@ -1293,8 +1496,13 @@ function mount(app, ctx) {
       if (!b) return;
       const legalType = b.legalType;
       if (!REGISTRATION_FEES[legalType]) return res.status(400).json({ error: "bad_legal_type" });
-      const d = readAll();
-      const paid = Object.values(d.payments || {}).some((p) => String(p.user_id) === String(req.userId) && p.kind === "registration_fee" && p.legal_type === legalType && p.status === "succeeded");
+      const payments = await repo.listPaymentsByUser(req.userId, "registration_fee", legalType);
+      const paid = (payments || []).some((p) =>
+        String(p.user_id) === String(req.userId) &&
+        p.kind === "registration_fee" &&
+        p.legal_type === legalType &&
+        p.status === "succeeded"
+      );
       res.json({ ok: true, active: !!paid });
     } catch (e) { console.error("[REG STATUS]", e); res.status(500).json({ error: "server" }); }
   });
@@ -1783,6 +1991,7 @@ function mount(app, ctx) {
   ctx.serverCheckLimit = serverCheckLimit;
   ctx.serverConsumeLimit = serverConsumeLimit;
   ctx.commissionRateOf = commissionRateOf;
+  ctx.changeSellerLegalType = changeSellerLegalType;
   ctx.REGISTRATION_FEES = REGISTRATION_FEES;
   /* ЭТАП 4: доступ к политике цен и подпискам для других модулей сервера */
   ctx.SELLER_PLAN_PRICES = SELLER_PLAN_PRICES;

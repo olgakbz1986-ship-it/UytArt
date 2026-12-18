@@ -77,12 +77,66 @@ const PROFILE_PATCH = z
 /* PATCH /api/seller/profile — анкета продавца из кабинета */
 const SELLER_PROFILE_PATCH = z
   .object({
-    shopName: optionalText(120), contactName: optionalText(120), phone: optionalText(30),
-    city: optionalText(80), masterName: optionalText(120), yearsExperience: optionalText(10),
-    achievements: optionalText(500), businessStory: optionalText(2000),
-    isMaster: z.boolean().optional(), acceptsCustomOrders: z.boolean().optional(),
+    legalType: z.enum(LEGAL_TYPES).optional(),
+    shopName: optionalText(120),
+    contactName: optionalText(120),
+    phone: optionalText(30),
+    city: optionalText(80),
+    masterName: optionalText(120),
+    yearsExperience: optionalText(10),
+    achievements: optionalText(500),
+    businessStory: optionalText(2000),
+
+    /* Визуальная часть витрины. Data URL учитывает Base64-размер:
+       фото до 1,5 МБ исходного файла ≈ 2,1 млн символов. */
+    shopLogo: optionalText(2100000),
+    masterAvatar: optionalText(2100000),
+    productionGallery: z.array(z.string().trim().max(2100000)).max(6).optional(),
+    videoTourUrl: optionalText(11200000),
+
+    slug: z.string().trim().max(80).regex(/^[a-zA-Z0-9_-]*$/).optional(),
+    production_region: optionalText(100),
+    production_city: optionalText(100),
+    categories: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+
+    shopGeoMode: optionalText(30),
+    shopGeoCities: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
+
+    deliverySettings: z.object({
+      hasInstallation: z.boolean(),
+      installationTimeHours: z.number().finite().min(0).max(1000),
+      deliveryCost: z.number().finite().min(0).max(100000000),
+      nextAvailableDate: z.string().trim().max(10),
+      blockedDates: z.array(
+        z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+      ).max(365),
+    }).optional(),
+
+    isMaster: z.boolean().optional(),
+    acceptsCustomOrders: z.boolean().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: "нет полей для обновления" });
+
+/* PATCH /api/seller/legal-info — юридические реквизиты продавца. */
+const SELLER_LEGAL_INFO_PATCH = z
+  .object({
+    inn: z.union([z.string().trim().regex(/^(\d{10}|\d{12})$/), z.literal("")]).optional(),
+    ogrn: z.union([z.string().trim().regex(/^(\d{13}|\d{15})$/), z.literal("")]).optional(),
+    kpp: z.union([z.string().trim().regex(/^\d{9}$/), z.literal("")]).optional(),
+    bankDetails: optionalText(300),
+    legalName: optionalText(200),
+    legalAddress: optionalText(300),
+  })
+  .refine((d) => Object.keys(d).length > 0, { message: "нет полей для обновления" });
+
+/* Единое атомарное сохранение витрины и юридических реквизитов продавца. */
+const SELLER_PROFILE_COMPLETE_PATCH = z.object({
+  profile: SELLER_PROFILE_PATCH.optional(),
+  legalInfo: SELLER_LEGAL_INFO_PATCH.optional(),
+}).refine(
+  (d) => !!(d.profile || d.legalInfo),
+  { message: "нет полей для обновления" }
+);
 
 /* POST /api/tariff/set — tariffId/planId из допустимого списка тарифов */
 const TARIFF_SET = z
@@ -383,7 +437,7 @@ module.exports = {
   vMiddleware,
   validateProhibitedGoods,
   LEGAL_TYPES, BUYER_PLANS, SELLER_PLANS, ALL_PLANS, PACK_IDS, ACTIONS, COHORTS,
-  REGISTER, LOGIN, RESEND, PROFILE_PATCH, SELLER_PROFILE_PATCH,
+  REGISTER, LOGIN, RESEND, PROFILE_PATCH, SELLER_PROFILE_PATCH, SELLER_LEGAL_INFO_PATCH, SELLER_PROFILE_COMPLETE_PATCH,
   TARIFF_SET, REGISTRATION_FEE, SUB_CREATE, PACK_CREATE,
   LIMIT_CONSUME, BUY_PACK,
   AB_CREATE, AB_EVENT, AB_START, AB_FINALIZE,

@@ -3,9 +3,10 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { MapPin, ShieldCheck, Wrench } from "lucide-react";
 import { CITIES } from "../lib/geo";
 import { catBySlug, groupById } from "../data/seed";
-import { useSellerReg, useSellerAccount, type SellerProfile } from "../lib/seller";
+import { useSellerReg, useSellerAccount } from "../lib/seller";
 import { useMarketProducts } from "../lib/market";
 import { useAppStore } from "../lib/store";
+import { api, type PublicSellerResponse } from "../lib/api";
 import { useReviewStore } from "../lib/review";
 import { ProductGrid } from "../components/product";
 import { Badge, Rating } from "../components/ui";
@@ -16,6 +17,40 @@ const LEGAL_META: Record<string, { label: string; emoji: string; color: string }
   ip: { label: "ИП", emoji: "👔", color: "#d98e32" },
   ooo: { label: "Производство", emoji: "🏭", color: "#1e3a2f" },
 };
+
+
+/** Представление публичного продавца для renderer витрины. */
+function buildPublicShop(seller: NonNullable<PublicSellerResponse["seller"]>) {
+  const profile = seller.profile || {};
+  const legal = seller.legalType ? LEGAL_META[seller.legalType] : null;
+  const name = seller.name || "Магазин";
+
+  return {
+    id: seller.sellerId,
+    sellerId: seller.sellerId,
+    ownerId: seller.ownerId,
+    slug: seller.slug,
+    name,
+    city: seller.city || "",
+    avatar: seller.avatarUrl || profile.shopLogo || profile.masterAvatar || "",
+    initial: name.trim().charAt(0).toUpperCase() || "М",
+    bg: "#1e3a2f",
+    legal,
+    isMaster: profile.isMaster === true,
+    acceptsCustom: profile.acceptsCustomOrders === true,
+    sinceYear: profile.submittedAt
+      ? new Date(profile.submittedAt).getFullYear()
+      : null,
+    story: profile.businessStory || "",
+    achievements: profile.achievements || "",
+    yearsExperience: profile.yearsExperience || "",
+    productionGallery: Array.isArray(profile.productionGallery)
+      ? profile.productionGallery
+      : [],
+    videoTourUrl: profile.videoTourUrl || "",
+    categories: Array.isArray(profile.categories) ? profile.categories : [],
+  };
+}
 
 
 const buildRealMaster = (reg: any, userId?: string, allGoods?: any[]): any => {
@@ -370,42 +405,106 @@ export function ShopsPage() {
 
 export function ShopPage() {
   const { slug } = useParams();
-  const activeReg = useSellerReg();
-  const profiles = useSellerReg((s) => s.profilesByAccount);
+
+  const [publicResult, setPublicResult] = useState<{
+    slug: string;
+    state: "ready" | "notFound" | "error";
+    seller: PublicSellerResponse["seller"] | null;
+  } | null>(null);
+  const publicSeller = publicResult && publicResult.slug === slug && publicResult.state === "ready"
+    ? publicResult.seller
+    : null;
+  const publicState = !slug || slug === "self"
+    ? "notFound"
+    : publicResult && publicResult.slug === slug
+      ? publicResult.state
+      : "loading";
+
+  useEffect(() => {
+    if (!slug || slug === "self") return;
+    let alive = true;
+
+    api.sellerPublicGet(slug)
+      .then((result) => {
+        if (!alive) return;
+
+        if (result.ok && result.seller) {
+          setPublicResult({ slug, state: "ready", seller: result.seller });
+        } else {
+          setPublicResult({ slug, state: "notFound", seller: null });
+        }
+      })
+      .catch(() => {
+        if (alive) setPublicResult({ slug, state: "error", seller: null });
+      });
+
+    return () => { alive = false; };
+  }, [slug]);
+
   const session = useAppStore((s) => s.session);
   const marketAll = useMarketProducts();
 
-  /* Canonical id продавца: "self" -> активная сессия, иначе slug = id аккаунта */
-  const ownerId = slug === "self" || !slug ? (session?.userId || "") : slug;
-  /* Профиль из реестра по id владельца (Проблемы №1/№3); fallback — активный стор */
-  const reg: SellerProfile | null = profiles[ownerId] || (ownerId === session?.userId ? (activeReg as unknown as SellerProfile) : null);
-  /* Обобщённая витрина: карточка строится для ЛЮБОГО активного продавца с
-     shopName (buildShop), а не только для мастеров — экран «Магазин не найден»
-     больше не блокирует витрину продавцов без флага isMaster. */
-  const master = buildShop(reg, ownerId, marketAll);
+  const ownerId = publicSeller?.ownerId || "";
+  const sellerId = publicSeller?.sellerId || "";
+  const master = publicSeller ? buildPublicShop(publicSeller) : null;
   const reviews = useReviewStore((s) => s.reviews);
   /* ЭТАП 4 (§4.3): серверные отзывы о мастере (подтягиваем market_reviews из
      БД сделок — витрина не зависит от локального стора покупателя). */
-  const [serverReviews, setServerReviews] = useState<any[]>([]);
+  const [serverReviewsState, setServerReviewsState] = useState<{ ownerId: string; reviews: any[] } | null>(null);
+  const serverReviews = serverReviewsState?.ownerId === ownerId ? serverReviewsState.reviews : [];
   useEffect(() => {
     if (!ownerId) return;
     let alive = true;
+
     fetch(`/api/market/users/${encodeURIComponent(ownerId)}/reviews`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive && j && j.ok) setServerReviews(j.reviews || []); })
+      .then((j) => {
+        if (alive && j && j.ok) setServerReviewsState({ ownerId, reviews: j.reviews || [] });
+      })
       .catch(() => { /* деградация: только локальные approved-отзывы */ });
+
     return () => { alive = false; };
   }, [ownerId]);
   /* Галерея выполненных работ мастера (работы из Студии Quantiform,
      привязанные к владельцу витрины по ownerId). */
   const works = useSellerAccount((s) => s.works);
-  const galleryWorks = useMemo(() => works.filter((w: any) => !w.isDraft && w.ownerId === ownerId), [works, ownerId]);
-  /* Витрина магазина: только товары этого продавца */
-  const goods = useMemo(() => marketAll.filter((x) => x.id.startsWith("sp-") && (x as any).ownerId === ownerId), [marketAll, ownerId]);
+  const galleryWorks = useMemo(
+    () => works.filter((w: any) => !w.isDraft && w.ownerId === ownerId),
+    [works, ownerId]
+  );
+
+  /* PostgreSQL использует sellers.id, файловый режим — userId. */
+  const goods = useMemo(
+    () => marketAll.filter((x) => {
+      const productOwnerId = String((x as any).ownerId || "");
+      return x.id.startsWith("sp-") &&
+        (productOwnerId === sellerId || productOwnerId === ownerId);
+    }),
+    [marketAll, sellerId, ownerId]
+  );
   const goodsIds = new Set(goods.map((g) => g.id));
   const shopReviews = reviews.filter((r) => r.status === "approved" && goodsIds.has(r.productId));
 
-  if (!master || !reg) {
+  if (publicState === "loading") {
+    return (
+      <div className="max-w-[720px] mx-auto px-4 py-24 text-center text-ink-soft">
+        Загружаем витрину продавца…
+      </div>
+    );
+  }
+
+  if (publicState === "error") {
+    return (
+      <div className="max-w-[720px] mx-auto px-4 py-24 text-center">
+        <div className="text-[56px] mb-4">⚠️</div>
+        <h1 className="font-display font-bold text-[28px] text-ink mb-3">Не удалось загрузить витрину</h1>
+        <p className="text-ink-soft mb-5">Проверьте подключение и попробуйте открыть страницу ещё раз.</p>
+        <Link to="/masters" className="inline-flex h-[44px] px-6 items-center rounded-[10px] bg-dark text-cream font-semibold hover:bg-accent hover:text-ink transition-colors">К мастерам</Link>
+      </div>
+    );
+  }
+
+  if (publicState === "notFound" || !master || !publicSeller) {
     return (
       <div className="max-w-[720px] mx-auto px-4 py-24 text-center">
         <div className="text-[56px] mb-4">🏪</div>
@@ -414,6 +513,13 @@ export function ShopPage() {
       </div>
     );
   }
+
+  const ratedReviews = serverReviews.filter(
+    (r: any) => Number.isFinite(Number(r.rating)) && Number(r.rating) > 0
+  );
+  const serverRating = ratedReviews.length
+    ? ratedReviews.reduce((sum: number, r: any) => sum + Number(r.rating), 0) / ratedReviews.length
+    : 0;
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10">
@@ -425,24 +531,25 @@ export function ShopPage() {
         )}
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold text-cream" style={{ background: master.legal.color }}>
-              <span>{master.legal.emoji}</span>{master.legal.label}
-            </span>
+            {master.legal && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold text-cream" style={{ background: master.legal.color }}>
+                <span>{master.legal.emoji}</span>{master.legal.label}
+              </span>
+            )}
             {/* Бейдж мастера-производителя — мастер-специфичный, только при isMaster */}
-            {reg.isMaster && (
+            {master.isMaster && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f5e7d0] text-accent-deep text-[11px] font-bold">🏺 Мастер-производитель</span>
             )}
             {/* ЭТАП 4 (§4.1): кнопка заказа — открывает форму индивидуального
                 заказа с защищённо предзаполненным исполнителем (invite=<id>).
                 Не отображается в собственном магазине. Мастер-специфично:
                 только для продавцов с флагом isMaster. */}
-            {reg.isMaster && master.acceptsCustom && ownerId !== session?.userId && (
+            {master.isMaster && master.acceptsCustom && ownerId !== session?.userId && (
               <Link to={`/market?invite=${encodeURIComponent(ownerId)}`}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent text-cream text-[11.5px] font-bold hover:bg-accent-deep transition-colors">
                 <Wrench size={12} /> Заказать у мастера
               </Link>
             )}
-            {master.verified && <Badge tone="success"><ShieldCheck size={12} /> Документы проверены</Badge>}
             {master.acceptsCustom && <Badge tone="honey">✦ Индивидуальные заказы</Badge>}
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -450,17 +557,22 @@ export function ShopPage() {
             {ownerId !== session?.userId && (
               <SubscribeButton 
                 targetType="shop" 
-                targetId={ownerId} 
+                targetId={sellerId}
                 variant="small"
               />
             )}
           </div>
-          <p className="text-[13px] text-ink-mute mt-1 flex items-center gap-1.5"><MapPin size={13} /> {master.city || "Россия"} · на платформе с {master.sinceYear} года</p>
-          {reg.isMaster && reg.yearsExperience && <p className="text-[13px] text-ink-soft mt-2">Опыт мастерской: {reg.yearsExperience}</p>}
-          {(master.ratingCount > 0 || master.sales > 0) && (
+          <p className="text-[13px] text-ink-mute mt-1 flex items-center gap-1.5">
+            <MapPin size={13} /> {master.city || "Россия"}
+            {master.sinceYear ? ` · на платформе с ${master.sinceYear} года` : ""}
+          </p>
+          {master.isMaster && master.yearsExperience && (
+            <p className="text-[13px] text-ink-soft mt-2">Опыт мастерской: {master.yearsExperience}</p>
+          )}
+          {ratedReviews.length > 0 && (
             <p className="text-[13px] text-ink-soft mt-2 flex items-center gap-2 flex-wrap">
-              {master.ratingCount > 0 && <><Rating value={master.rating} /> <span className="text-ink-mute">· {master.ratingCount} отзывов</span></>}
-              {master.sales > 0 && <span className="text-ink-mute">· {master.sales} заказов</span>}
+              <Rating value={serverRating} />
+              <span className="text-ink-mute">· {ratedReviews.length} отзывов</span>
             </p>
           )}
         </div>
@@ -468,25 +580,25 @@ export function ShopPage() {
 
       {/* Мастер-специфичные секции: история мастерской и галерея производства —
           только для продавцов с флагом isMaster. */}
-      {reg.isMaster && (reg.businessStory || reg.achievements) && (
+      {master.isMaster && (master.story || master.achievements) && (
         <section className="mt-8 bg-surface rounded-[24px] shadow-card p-8">
           <h2 className="font-display font-bold text-[22px] text-ink mb-4">История мастерской</h2>
-          {reg.businessStory && <p className="text-[14px] text-ink-soft leading-relaxed whitespace-pre-line">{reg.businessStory}</p>}
-          {reg.achievements && <p className="text-[13px] text-ink-mute mt-4">🏆 {reg.achievements}</p>}
+          {master.story && <p className="text-[14px] text-ink-soft leading-relaxed whitespace-pre-line">{master.story}</p>}
+          {master.achievements && <p className="text-[13px] text-ink-mute mt-4">🏆 {master.achievements}</p>}
         </section>
       )}
 
-      {reg.isMaster && (reg.productionGallery.length > 0 || reg.videoTourUrl) && (
+      {master.isMaster && (master.productionGallery.length > 0 || master.videoTourUrl) && (
         <section className="mt-8">
           <h2 className="font-display font-bold text-[22px] text-ink mb-4">Производство</h2>
-          {reg.videoTourUrl && (
+          {master.videoTourUrl && (
             <div className="mb-4 rounded-[20px] overflow-hidden bg-dark aspect-video">
-              <video src={reg.videoTourUrl} controls playsInline className="w-full h-full object-cover" />
+              <video src={master.videoTourUrl} controls playsInline className="w-full h-full object-cover" />
             </div>
           )}
-          {reg.productionGallery.length > 0 && (
+          {master.productionGallery.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {reg.productionGallery.map((g, i) => (
+              {master.productionGallery.map((g, i) => (
                 <img key={i} src={g} alt={`Производство ${i + 1}`} className="rounded-[16px] aspect-square object-cover" />
               ))}
             </div>
@@ -495,9 +607,9 @@ export function ShopPage() {
       )}
 
       <section className="mt-10">
-        <h2 className="font-display font-bold text-[22px] text-ink mb-4">{reg.isMaster ? "Изделия мастерской" : "Товары магазина"}</h2>
+        <h2 className="font-display font-bold text-[22px] text-ink mb-4">{master.isMaster ? "Изделия мастерской" : "Товары магазина"}</h2>
         {goods.length === 0 ? (
-          <p className="text-[13.5px] text-ink-soft bg-cream rounded-[14px] px-5 py-6 text-center">{reg.isMaster ? "Мастер ещё не добавил изделия — они появятся здесь." : "Магазин ещё не добавил товары — они появятся здесь."}</p>
+          <p className="text-[13.5px] text-ink-soft bg-cream rounded-[14px] px-5 py-6 text-center">{master.isMaster ? "Мастер ещё не добавил изделия — они появятся здесь." : "Магазин ещё не добавил товары — они появятся здесь."}</p>
         ) : (
           <ProductGrid items={goods} />
         )}
@@ -506,7 +618,7 @@ export function ShopPage() {
       {/* ЭТАП 4 (§4.1): галерея выполненных работ мастера — верифицированный
           агрегатор репутации: только готовые (не черновые) работы владельца,
           мастер-специфичная секция (только при isMaster). */}
-      {reg.isMaster && galleryWorks.length > 0 && (
+      {master.isMaster && galleryWorks.length > 0 && (
         <section className="mt-10">
           <h2 className="font-display font-bold text-[22px] text-ink mb-4">Выполненные работы</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

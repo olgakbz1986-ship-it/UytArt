@@ -8,7 +8,7 @@ import { DIGITAL_TYPE_META, type DigitalProductType } from "../types/digital";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer,
 } from "recharts";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PasswordInput } from "../components/PasswordInput";
 import { CategoryMultiPicker } from "../components/CategoryPicker";
 import { useSearchParams,  Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -652,11 +652,149 @@ export function MarketPage() {
 export function PlansPage() {
   const session = useAppStore((s) => s.session);
   const _login = useAppStore((s) => s.login);
+  const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paidPaymentId = searchParams.get("paid");
+  const checkedPayment = useRef("");
+  const [serverTariffState, setServerTariffState] = useState<{ userId: string; tariff: any } | null>(null);
+  const serverTariff = session?.role === "seller" && serverTariffState?.userId === String(session.userId || "")
+    ? serverTariffState.tariff
+    : null;
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "sbp">("card");
+  const [payingPlan, setPayingPlan] = useState("");
+
   
   const buyerPlan = useSubStore((s) => s.getBuyerPlan(session?.userId || "guest"));
   const setBuyerPlan = (p: BuyerPlanId) => useSubStore.getState().setBuyerPlan(session?.userId || "guest", p);
   const acc = useSellerAccount();
   const reg = useSellerReg();
+
+  /* Сервер — источник истины для активного тарифа продавца.
+     Результат привязан к userId, поэтому тариф предыдущей сессии не отображается. */
+  useEffect(() => {
+    if (!session || session.role !== "seller") return;
+    const userId = String(session.userId || "");
+    let alive = true;
+    api.tariff().then((r) => {
+      if (alive && r?.ok && r.tariff) setServerTariffState({ userId, tariff: r.tariff });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [session?.userId, session?.role]);
+
+  /* Возврат с ЮKassa: статус проверяется сервером, URL сам по себе ничего не активирует. */
+  useEffect(() => {
+    if (!paidPaymentId || !session || session.role !== "seller") return;
+    if (checkedPayment.current === paidPaymentId) return;
+    checkedPayment.current = paidPaymentId;
+    let alive = true;
+
+    (async () => {
+      try {
+        let status = "pending";
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const result = await api.feePaymentStatus(paidPaymentId);
+          if (!alive) return;
+          if (!result?.ok || !result.payment) throw new Error(result?.error || "payment_not_found");
+          status = String(result.payment.status || "pending").toLowerCase();
+          if (["succeeded", "canceled", "cancelled", "failed"].includes(status)) break;
+          if (attempt < 19) await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        }
+
+        if (!alive) return;
+        if (status === "succeeded") {
+          await initSellerFromServer(session.userId);
+          const tariffResult = await api.tariff();
+          if (!alive) return;
+          if (tariffResult?.ok && tariffResult.tariff) setServerTariffState({ userId: String(session.userId || ""), tariff: tariffResult.tariff });
+          useNotifyStore.getState().push({
+            kind: "confirm",
+            title: "Оплата подтверждена",
+            text: "Сервер подтвердил платёж. Тарифное состояние обновлено."
+          });
+          const next = new URLSearchParams(searchParams);
+          next.delete("paid");
+          setSearchParams(next, { replace: true });
+        } else if (["canceled", "cancelled", "failed"].includes(status)) {
+          useNotifyStore.getState().push({
+            kind: "alert",
+            title: "Платёж не завершён",
+            text: "Платёж отменён или отклонён. Вы можете повторить подключение тарифа."
+          });
+          const next = new URLSearchParams(searchParams);
+          next.delete("paid");
+          setSearchParams(next, { replace: true });
+        } else {
+          useNotifyStore.getState().push({
+            kind: "report",
+            title: "Ожидаем подтверждение оплаты",
+            text: "Платёж ещё обрабатывается. Обновите страницу, чтобы проверить его статус повторно."
+          });
+        }
+      } catch {
+        if (!alive) return;
+        useNotifyStore.getState().push({
+          kind: "alert",
+          title: "Не удалось проверить платёж",
+          text: "Сервер временно не подтвердил статус. Попробуйте обновить страницу."
+        });
+      }
+    })();
+
+    return () => {
+      alive = false;
+      if (checkedPayment.current === paidPaymentId) checkedPayment.current = "";
+    };
+  }, [paidPaymentId, session?.userId, session?.role]);
+
+  const startSellerPlanPayment = async (planId: string) => {
+    if (!session || session.role !== "seller") {
+      nav("/auth");
+      return;
+    }
+    if (payingPlan) return;
+    setPayingPlan(planId);
+    try {
+      const result = await api.createSellerSubscription(planId, period, paymentMethod);
+      if (!result?.ok || !result.payment) {
+        const reason = result?.error || "payment_creation_failed";
+        useNotifyStore.getState().push({
+          kind: "alert",
+          title: "Не удалось создать платёж",
+          text: reason === "already_active"
+            ? "Этот тариф уже подключён."
+            : "Платёжный сервис временно недоступен. Попробуйте позже."
+        });
+        return;
+      }
+
+      if (result.payment.status === "succeeded") {
+        await initSellerFromServer(session.userId);
+        const tariffResult = await api.tariff();
+        if (tariffResult?.ok && tariffResult.tariff) setServerTariffState({ userId: String(session.userId || ""), tariff: tariffResult.tariff });
+        useNotifyStore.getState().push({
+          kind: "confirm",
+          title: "Тариф подключён",
+          text: "Сервер подтвердил оплату и обновил подписку."
+        });
+      } else if (result.payment.confirmation_url) {
+        window.location.assign(result.payment.confirmation_url);
+      } else {
+        useNotifyStore.getState().push({
+          kind: "report",
+          title: "Платёж создан",
+          text: "Ожидается подтверждение платёжного провайдера."
+        });
+      }
+    } catch {
+      useNotifyStore.getState().push({
+        kind: "alert",
+        title: "Ошибка оплаты",
+        text: "Не удалось связаться с платёжным сервисом. Попробуйте позже."
+      });
+    } finally {
+      setPayingPlan("");
+    }
+  };
 
   /* Состояния для переключателей (используются только гостями) */
   const [audience, setAudience] = useState<"buyer" | "seller">("buyer");
@@ -786,9 +924,22 @@ export function PlansPage() {
               ))}
             </div>
           </div>
+          <div className="flex justify-center mb-6 gap-2">
+            <button type="button" onClick={() => setPaymentMethod("card")}
+              className={`h-10 px-5 rounded-[10px] text-[13px] font-bold transition-all ${paymentMethod === "card" ? "bg-dark text-cream" : "bg-line-soft text-ink-soft"}`}>
+              <CreditCard size={15} className="inline mr-2" />Карта
+            </button>
+            <button type="button" onClick={() => setPaymentMethod("sbp")}
+              className={`h-10 px-5 rounded-[10px] text-[13px] font-bold transition-all ${paymentMethod === "sbp" ? "bg-dark text-cream" : "bg-line-soft text-ink-soft"}`}>
+              <Smartphone size={15} className="inline mr-2" />СБП
+            </button>
+          </div>
           <div className="grid gap-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {SELLER_PLANS[effectiveSellerType].map((plan, i) => {
-              const active = acc.getPlan(session?.userId || "guest", effectiveSellerType) === plan.id;
+              const serverPlanId = serverTariff?.sellerPlanId;
+              const active = serverPlanId
+                ? serverPlanId === plan.id
+                : acc.getPlan(session?.userId || "guest", effectiveSellerType) === plan.id;
               const limits = sellerLimits(effectiveSellerType, plan.id);
               return (
                 <div key={plan.id} className="bg-surface rounded-2xl shadow-card p-6 flex flex-col fade-up" style={{ animationDelay: `${i * 60}ms` }}>
@@ -803,9 +954,10 @@ export function PlansPage() {
                       </li>
                     ))}
                   </ul>
-                  <Btn className="w-full mt-5" variant={active ? "outline" : "dark"} disabled={active}
-                    onClick={() => acc.setPlan(session?.userId || "guest", effectiveSellerType, plan.id)}>
-                    {active ? "Текущий тариф" : "Подключить"}
+                  <Btn className="w-full mt-5" variant={active ? "outline" : "dark"}
+                    disabled={active || !!payingPlan || plan.price === 0}
+                    onClick={() => void startSellerPlanPayment(plan.id)}>
+                    {active ? "Текущий тариф" : payingPlan === plan.id ? "Создаём платёж…" : plan.price === 0 ? "Базовый тариф" : "Подключить"}
                   </Btn>
                 </div>
               );
@@ -882,43 +1034,88 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
   const [pwd2, setPwd2] = useState("");
 
   const finish = async (method: string) => {
-    /* §1.4: сначала — реальная оплата разового взноса; без успешного платежа
-       регистрация НЕ переходит в активный статус */
-    const payRes = await s.payFee(method);
-    if (!payRes.ok && !payRes.offline) {
-      useNotifyStore.getState().push({ kind: "alert", title: "Оплата взноса не прошла", text: payRes.error === "payment_not_confirmed" ? "Платёж не подтверждён провайдером. Попробуйте ещё раз или выберите другой способ." : "Сервис оплаты недоступен: " + (payRes.error || "сеть") });
+    const session = useAppStore.getState().session;
+
+    if (!session || session.role !== "seller") {
+      const regRes = await useAppStore.getState().authRegister({
+        name: s.contactName || s.masterName || s.shopName,
+        email: s.email,
+        password: pwd,
+        role: "seller",
+        legalType: s.legalType || "self_employed",
+        legalInfo: {
+          inn: s.inn,
+          ogrn: s.ogrn || "",
+          kpp: s.kpp || "",
+          bankDetails: s.bankAccount || ""
+        },
+        sellerProfile: {
+          shopName: s.shopName,
+          contactName: s.contactName,
+          phone: s.phone,
+          city: s.city,
+          shopLogo: s.shopLogo,
+          masterAvatar: s.masterAvatar,
+          slug: s.slug,
+          production_region: s.production_region,
+          production_city: s.production_city,
+          isMaster: s.isMaster,
+          acceptsCustomOrders: s.acceptsCustomOrders,
+          masterName: s.masterName,
+          yearsExperience: s.yearsExperience,
+          businessStory: s.businessStory,
+          achievements: s.achievements,
+          categories: s.categories,
+          productionGallery: s.productionGallery,
+          videoTourUrl: s.videoTourUrl,
+          shopGeoMode: s.shopGeoMode,
+          shopGeoCities: s.shopGeoCities,
+          deliverySettings: s.deliverySettings
+        }
+      });
+
+      if (!regRes.ok && regRes.error !== "exists") {
+        useNotifyStore.getState().push({
+          kind: "alert",
+          title: "Регистрация не завершена",
+          text: regRes.error || "Не удалось создать аккаунт"
+        });
+        return;
+      }
+
+      useNotifyStore.getState().push({
+        kind: "report",
+        title: regRes.needConfirm ? "Подтвердите email" : "Войдите в аккаунт",
+        text: regRes.needConfirm
+          ? "Письмо отправлено на " + s.email + (regRes.devConfirmUrl ? ". Dev-ссылка: " + regRes.devConfirmUrl : "")
+          : "Анкета сохранена. Войдите через существующую форму авторизации, затем вернитесь к оплате."
+      });
+      nav("/auth");
       return;
     }
-    const regRes = await useAppStore.getState().authRegister({ name: s.contactName || s.masterName || s.shopName, email: s.email, password: pwd, role: "seller", legalType: s.legalType || "self_employed", legalInfo: { inn: s.inn, ogrn: s.ogrn || "", kpp: s.kpp || "", bankDetails: s.bankAccount || "" } });
-    { const vk = "qf-demo-pass"; const vv = JSON.parse(localStorage.getItem(vk) || "{}"); vv[s.email.trim().toLowerCase()] = pwd; localStorage.setItem(vk, JSON.stringify(vv)); }
-    if (regRes.ok && regRes.needConfirm) {
-      useNotifyStore.getState().push({ kind: "report", title: "Подтвердите email", text: "Письмо отправлено на " + s.email + (regRes.devConfirmUrl ? ". Dev-ссылка: " + regRes.devConfirmUrl : "") });
-    } else if (!regRes.ok && regRes.error !== "exists") {
-      useNotifyStore.getState().push({ kind: "alert", title: "Аккаунт входа не создан на сервере", text: "Локальный кабинет работает, но вход с другого устройства будет недоступен: " + (regRes.error || "сеть") });
+
+    const paymentMethod = method === "Банковская карта (ЮKassa)" ? "card" : "sbp";
+    const payRes = await s.payFee(paymentMethod);
+
+    if (!payRes.ok && payRes.error !== "payment_pending") {
+      useNotifyStore.getState().push({
+        kind: "alert",
+        title: "Оплата не завершена",
+        text: payRes.error === "auth_required"
+          ? "Войдите в аккаунт продавца перед оплатой."
+          : "Не удалось создать платёж: " + (payRes.error || "ошибка сервиса")
+      });
+      return;
     }
-    /* ИСПРАВЛЕНИЕ ВХОДА ПРОДАВЦА: id аккаунта приводится к СЕРВЕРНОМУ id
-       (regRes.userId из /auth/register). Ранее продавец жил под локальным
-       id "seller-<timestamp>", а после повторного входа authLogin подставлял
-       серверный UUID — подписки/товары/заказы «переезжали» и терялись,
-       а в «Моих подписках» продавца появлялся чужой список demo-user-1. */
-    const serverId = regRes.ok && regRes.userId ? String(regRes.userId) : "";
-    const existingSeller = Object.values(useAppStore.getState().accounts)
-      .flat()
-      .find((acc) => acc.email.toLowerCase() === s.email.trim().toLowerCase() && acc.role === "seller");
-    if (existingSeller) {
-      login(serverId ? { ...existingSeller, id: serverId } : existingSeller);
-    } else {
-      login({ id: serverId || "seller-" + Date.now(), name: s.contactName || s.masterName, email: s.email, role: "seller", sellerType: (s.legalType ?? undefined) });
+
+    if (payRes.ok) {
+      useNotifyStore.getState().push({
+        kind: "confirm",
+        title: "Оплата подтверждена",
+        text: "Сервер подтвердил платёж и активировал регистрацию."
+      });
+      nav("/seller/dashboard");
     }
-    const uid = useAppStore.getState().session?.userId;
-    const sac = useSellerAccount.getState();
-    const guestPlans = sac.planIdsByAccount["guest"];
-    const lt2 = s.legalType || "self_employed";
-    if (uid && guestPlans && !sac.planIdsByAccount[uid] && guestPlans[lt2] && guestPlans[lt2] !== "free") {
-      sac.setPlan(uid, lt2, guestPlans[lt2]);
-    }
-    useNotifyStore.getState().push({ kind: "confirm", title: "Регистрация завершена!", text: "Добро пожаловать в Quantiform! Кабинет продавца доступен в меню профиля." });
-    nav("/");
   };
 
   return (
@@ -1256,6 +1453,79 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
 export function SellerRegisterPage() {
   const regAuto = useSellerReg();
+  const session = useAppStore((st) => st.session);
+  const [searchParams] = useSearchParams();
+  const nav = useNavigate();
+  const paymentId = searchParams.get("payment");
+  const checkedPayment = useRef("");
+
+  useEffect(() => {
+    if (!paymentId || !session || session.role !== "seller" || checkedPayment.current === paymentId) return;
+    checkedPayment.current = paymentId;
+    let alive = true;
+
+    (async () => {
+      try {
+        let paymentStatus = "pending";
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const result = await api.feePaymentStatus(paymentId);
+          if (!alive) return;
+          if (!result?.payment) throw new Error("payment_not_found");
+          paymentStatus = String(result.payment.status || "pending").toLowerCase();
+          if (["succeeded", "canceled", "cancelled", "failed"].includes(paymentStatus)) break;
+          if (attempt < 19) await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        }
+
+        if (!alive) return;
+        if (paymentStatus !== "succeeded") {
+          const failed = ["canceled", "cancelled", "failed"].includes(paymentStatus);
+          useNotifyStore.getState().push({
+            kind: failed ? "alert" : "report",
+            title: failed ? "Платёж не завершён" : "Ожидаем подтверждение оплаты",
+            text: failed
+              ? "Платёж отменён или отклонён. Вы можете повторить оплату."
+              : "Платёж пока обрабатывается. Обновите страницу, чтобы повторить проверку."
+          });
+          return;
+        }
+
+        await initSellerFromServer(session.userId);
+        if (!alive) return;
+        const legalType = useSellerReg.getState().legalType;
+        if (!legalType) throw new Error("seller_legal_type_missing");
+        const registration = await api.registrationStatus(legalType);
+        if (!alive) return;
+
+        if (registration?.ok && registration.active) {
+          useNotifyStore.getState().push({
+            kind: "confirm",
+            title: "Оплата подтверждена",
+            text: "Сервер подтвердил платёж и активировал регистрацию продавца."
+          });
+          nav("/seller/dashboard", { replace: true });
+        } else {
+          useNotifyStore.getState().push({
+            kind: "report",
+            title: "Платёж получен",
+            text: "Оплата подтверждена, но активация регистрации ещё не отражена. Обновите страницу немного позже."
+          });
+        }
+      } catch {
+        if (!alive) return;
+        useNotifyStore.getState().push({
+          kind: "alert",
+          title: "Не удалось проверить платёж",
+          text: "Сервер временно не подтвердил статус. Обновите страницу, чтобы повторить проверку."
+        });
+      }
+    })();
+
+    return () => {
+      alive = false;
+      if (checkedPayment.current === paymentId) checkedPayment.current = "";
+    };
+  }, [paymentId, session?.userId, session?.role, nav]);
+
   if (regAuto.status === "active") return <Navigate to="/seller/dashboard" replace />;
   return (
     <div className="max-w-[860px] mx-auto px-4 sm:px-6 py-10">
@@ -1414,13 +1684,12 @@ export function SellerDashboardPage() {
         if (li.kpp) liPatch.kpp = li.kpp;
         if (li.bankDetails) liPatch.bankAccount = li.bankDetails;
       }
-      if (Object.keys(liPatch).length) useSellerReg.getState().setInfo(liPatch);
+      if (Object.keys(liPatch).length) useSellerReg.getState().setLocalInfo(liPatch);
     }).catch(() => {});
     return () => { alive = false; };
   }, []);
   const saveSProf = () => {
     s.setInfo(sProf);
-    api.sellerProfilePatch(sProf).catch(() => {});
     setSProfSaved(true);
     setTimeout(() => setSProfSaved(false), 2200);
   };
@@ -2374,7 +2643,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 </>)}
               </div>
               <div className="flex items-center gap-3 mb-5">
-                <Btn size="sm" onClick={() => { const v = validateINN(legalDraft.inn); if (!v.valid) { setLegalErr(v.error || "Невалидный ИНН"); setLegalSaved(false); return; } const patch: Partial<Pick<SellerProfile, "legalName" | "inn" | "production_city" | "ogrn" | "legalAddress">> = { legalName: legalDraft.legalName, inn: legalDraft.inn, production_city: legalDraft.production_city }; if (lt !== "self_employed") { const vg = validateOGRN(legalDraft.ogrn); if (!vg.valid) { setLegalErr(vg.error || "Невалидный ОГРН"); setLegalSaved(false); return; } patch.ogrn = legalDraft.ogrn; patch.legalAddress = legalDraft.legalAddress; } const res = s.updateLegalFields(sellerUid, patch, "Изменение реквизитов"); if (!res.ok) { setLegalErr(res.error || "Не удалось сохранить"); setLegalSaved(false); return; } setLegalErr(""); setLegalSaved(true); setTimeout(() => setLegalSaved(false), 2200); }}>Сохранить реквизиты</Btn>
+                <Btn size="sm" onClick={async () => { const v = validateINN(legalDraft.inn); if (!v.valid) { setLegalErr(v.error || "Невалидный ИНН"); setLegalSaved(false); return; } const patch: Partial<Pick<SellerProfile, "legalName" | "inn" | "production_city" | "ogrn" | "legalAddress">> = { legalName: legalDraft.legalName, inn: legalDraft.inn, production_city: legalDraft.production_city }; if (lt !== "self_employed") { const vg = validateOGRN(legalDraft.ogrn); if (!vg.valid) { setLegalErr(vg.error || "Невалидный ОГРН"); setLegalSaved(false); return; } patch.ogrn = legalDraft.ogrn; patch.legalAddress = legalDraft.legalAddress; } const res = await s.updateLegalFields(sellerUid, patch, "Изменение реквизитов"); if (!res.ok) { setLegalErr(res.error || "Не удалось сохранить"); setLegalSaved(false); return; } setLegalErr(""); setLegalSaved(true); setTimeout(() => setLegalSaved(false), 2200); }}>Сохранить реквизиты</Btn>
                 {legalSaved && <span className="text-[12px] font-semibold" style={{ color: "#2d5f4c" }}>Сохранено — на проверке</span>}
                 {legalErr && <span className="text-[12px] font-semibold text-error">{legalErr}</span>}
               </div>
@@ -2608,7 +2877,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
             {legalErr && <p className="text-[12px] font-semibold text-error">{legalErr}</p>}
             <div className="flex gap-2">
               <Btn variant="outline" className="flex-1" onClick={() => setLegalStep(1)}>Назад</Btn>
-              <Btn className="flex-1" onClick={() => { const res = s.changeLegalType(sellerUid, legalTarget, planId); if (!res.ok) { setLegalErr(res.error || "Не удалось сменить форму"); return; } setLegalErr(""); setLegalStep(3); }}>Применить форму</Btn>
+              <Btn className="flex-1" onClick={async () => { const res = await s.changeLegalType(sellerUid, legalTarget, planId); if (!res.ok) { setLegalErr(res.error || "Не удалось сменить форму"); return; } setLegalErr(""); setLegalStep(3); }}>Применить форму</Btn>
             </div>
           </div>
         )}

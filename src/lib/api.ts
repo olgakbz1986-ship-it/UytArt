@@ -4,6 +4,34 @@ export interface ApiProfile {
   role: string; legal_type: string; tier: string; avatar_url: string | null;
 }
 
+export interface PublicSellerResponse {
+  ok: boolean;
+  error?: string;
+  seller?: {
+    sellerId: string;
+    ownerId: string;
+    type: string;
+    slug: string;
+    name: string;
+    city: string;
+    avatarUrl: string | null;
+    description: string;
+    legalType: string | null;
+    profile: Record<string, any>;
+  };
+}
+
+async function publicReq<T = any>(path: string): Promise<T> {
+  const res = await fetch("/api" + path, {
+    method: "GET",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+  });
+  const ct = res.headers.get("content-type") || "";
+  if (!ct.includes("json")) return { ok: false, error: "server" } as T;
+  return res.json() as Promise<T>;
+}
+
 /* Серверный тариф (§1.3). Infinity сериализуется как строка "Infinity". */
 export interface ApiTariff {
   accountId: string;
@@ -56,7 +84,9 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
 }
 export const api = {
   health: () => req("/health"),
-  register: (p: { name: string; email: string; password: string; role?: string; legalType?: string; legalInfo?: { inn?: string; ogrn?: string; kpp?: string; bankDetails?: string }; consents?: { document: string; version: string; timestamp: string }[] }) =>
+  sellerPublicGet: (slug: string) =>
+    publicReq<PublicSellerResponse>(`/seller/public/${encodeURIComponent(slug)}`),
+  register: (p: { name: string; email: string; password: string; role?: string; legalType?: string; legalInfo?: { inn?: string; ogrn?: string; kpp?: string; bankDetails?: string }; consents?: { document: string; version: string; timestamp: string }[]; sellerProfile?: Record<string, unknown> }) =>
     req<{ ok: boolean; needConfirm?: boolean; devConfirmUrl?: string; error?: string; message?: string; userId?: string; name?: string; email?: string; role?: string; legal_type?: string }>("/auth/register", { method: "POST", body: JSON.stringify(p) }),
   login: (email: string, password: string) =>
     req<{ ok: boolean; profile?: ApiProfile; tariff?: ApiTariff; error?: string; message?: string }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
@@ -71,6 +101,40 @@ export const api = {
     req<{ ok: boolean; profile?: Record<string, any> | null; legal_info?: Record<string, string> | null; error?: string }>("/seller/profile"),
   sellerProfilePatch: (p: Record<string, any>) =>
     req<{ ok: boolean; profile?: Record<string, any>; error?: string }>("/seller/profile", { method: "PATCH", body: JSON.stringify(p) }),
+
+  sellerLegalInfoPatch: (p: {
+    inn?: string;
+    ogrn?: string;
+    kpp?: string;
+    bankDetails?: string;
+    legalName?: string;
+    legalAddress?: string;
+  }) =>
+    req<{ ok: boolean; legal_info?: Record<string, string>; error?: string }>(
+      "/seller/legal-info",
+      { method: "PATCH", body: JSON.stringify(p) }
+    ),
+
+  sellerProfileCompletePatch: (p: {
+    profile?: Record<string, any>;
+    legalInfo?: {
+      inn?: string;
+      ogrn?: string;
+      kpp?: string;
+      bankDetails?: string;
+      legalName?: string;
+      legalAddress?: string;
+    };
+  }) =>
+    req<{
+      ok: boolean;
+      profile?: Record<string, any> | null;
+      legal_info?: Record<string, string> | null;
+      error?: string;
+    }>("/seller/profile/complete", {
+      method: "PATCH",
+      body: JSON.stringify(p),
+    }),
 
   /* ---------- ТАРИФЫ (ЭТАП 1) ---------- */
   tariff: () => req<{ ok: boolean; tariff?: ApiTariff }>("/tariff"),
@@ -87,24 +151,66 @@ export const api = {
     req<{ ok: boolean; consumed?: boolean; limit?: number; used?: number; error?: string; reason?: string; offer?: { packId: string; title: string; price: number; slots: number } | null }>(
       "/limits/consume", { method: "POST", body: JSON.stringify({ action, meta: meta || {} }) }),
 
-  /* §4.5/Задача 10: покупка пакета сверх лимита на сервере.
-     POST /api/limits/buy-pack { packType: "products"|"generations", quantity } */
-  buyLimitPack: (packType: "products" | "generations", quantity = 50) =>
-    req<{ ok: boolean; newLimit?: number; paymentId?: string; receipt?: any; error?: string }>(
-      "/limits/buy-pack", { method: "POST", body: JSON.stringify({ packType, quantity }) }),
+  /* Подписка продавца: цена и зачёт остатка рассчитываются только сервером. */
+  createSellerSubscription: (planId: string, period: "month" | "year", method: "card" | "sbp") =>
+    req<{
+      ok: boolean;
+      quote?: { planId: string; period: string; listPrice: number; amount: number; creditApplied: number };
+      payment?: { id: string; amount: number; status: string; confirmation_url?: string | null; provider?: string };
+      error?: string;
+    }>("/subscriptions/seller/create", {
+      method: "POST",
+      body: JSON.stringify({ planId, period, method }),
+    }),
+
+  /* Разовый пакет сверх лимита с hosted checkout. */
+  createOverlimitPack: (packId: string, method: "card" | "sbp") =>
+    req<{
+      ok: boolean;
+      pack?: { id: string; title: string; slots: number; price: number };
+      payment?: { id: string; amount: number; status: string; confirmation_url?: string | null; provider?: string };
+      error?: string;
+    }>("/packs/create", {
+      method: "POST",
+      body: JSON.stringify({ packId, method }),
+    }),
+
+  /* Совместимый маршрут покупки дополнительных слотов. */
+  buyLimitPack: (packType: "products" | "generations", quantity = 1, method: "card" | "sbp" = "card") =>
+    req<{
+      ok: boolean;
+      payment?: { id: string; amount: number; status: string; confirmation_url?: string | null; provider?: string };
+      newLimit?: number;
+      slots?: number;
+      receipt?: any;
+      error?: string;
+    }>("/limits/buy-pack", {
+      method: "POST",
+      body: JSON.stringify({ packType, quantity, method }),
+    }),
 
   /* ---------- РАЗОВЫЙ ВЗНОС 5/10/15 тыс. ₽ (§1.4) ---------- */
-  /* БЛОК 3 §3.1: оплата картой идёт ТОЛЬКО токеном paymentMethodToken
-     (виджет ЮKassa на клиенте); номер карты/CVV на сервер не передаются. */
-  createFeePayment: (legalType: string, method: string, planId?: string, paymentMethodToken?: string | null) =>
+  /* Hosted redirect ЮKassa: карта и СБП обрабатываются на стороне провайдера. */
+  createFeePayment: (legalType: string, method: string, planId?: string) =>
     req<{ ok: boolean; payment?: { id: string; amount: number; status: string; confirmation_url?: string | null; provider?: string }; error?: string }>(
-      "/payments/registration-fee", { method: "POST", body: JSON.stringify({ legalType, method, planId, ...(paymentMethodToken ? { paymentMethodToken } : {}) }) }),
+      "/payments/registration-fee", { method: "POST", body: JSON.stringify({ legalType, method, planId }) }),
   confirmFeePayment: (id: string) =>
     req<{ ok: boolean; payment?: { id: string; status: string }; receipt?: any; error?: string }>("/payments/" + id + "/confirm", { method: "POST" }),
   failFeePayment: (id: string) =>
     req<{ ok: boolean; payment?: { id: string; status: string }; error?: string }>("/payments/" + id + "/fail", { method: "POST" }),
   feePaymentStatus: (id: string) =>
-    req<{ ok: boolean; payment?: { id: string; status: string }; receipt?: any }>("/payments/" + id),
+    req<{
+      ok: boolean;
+      payment?: {
+        id: string;
+        status: string;
+        amount?: number;
+        confirmation_url?: string | null;
+        provider?: string;
+      };
+      receipt?: any;
+      error?: string;
+    }>("/payments/" + id),
   registrationStatus: (legalType: string) =>
     req<{ ok: boolean; active?: boolean }>("/seller/registration-status", { method: "POST", body: JSON.stringify({ legalType }) }),
   financeLedger: () => req<{ ok: boolean; ledger: any[]; receipts: any[] }>("/finance/ledger"),

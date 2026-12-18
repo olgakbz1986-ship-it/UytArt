@@ -68,6 +68,8 @@ beforeEach(() => {
     },
     repo: {
       upsertProduct,
+      getSubscriptionState: async () => ({}),
+      saveSubscriptionState: async () => {},
     },
   });
 });

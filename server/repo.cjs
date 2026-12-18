@@ -963,6 +963,103 @@ module.exports = function createRepo(options) {
     return load().sellers.find((x) => String(x.id) === String(id)) || null;
   }
 
+  /** Публичный поиск активной карточки продавца по slug. */
+  async function getSellerBySlug(slug) {
+    const value = String(slug || "").trim();
+    if (!value) return null;
+
+    if (mode === "postgres") {
+      const { rows } = await pg().query(
+        "SELECT * FROM sellers WHERE slug = $1 AND is_active = true LIMIT 1",
+        [value]
+      );
+      return rows[0] || null;
+    }
+
+    const d = load();
+    const sellers = Array.isArray(d.sellers) ? d.sellers : [];
+    const direct = sellers.find(
+      (x) => String(x.slug || "").trim() === value && x.is_active !== false
+    );
+    if (direct) return direct;
+
+    for (const key of ["shops", "masters"]) {
+      const item = (Array.isArray(d[key]) ? d[key] : []).find(
+        (x) => String(x.slug || "").trim() === value && x.is_active !== false
+      );
+      if (item) return item;
+    }
+
+    return null;
+  }
+
+
+  /** Публичный профиль продавца: только разрешённые данные. */
+  async function getPublicSellerBySlug(slug) {
+    const value = String(slug || "").trim();
+    if (!value) return null;
+
+    if (mode === "postgres") {
+      const { rows } = await pg().query(
+        `SELECT
+           s.id AS seller_id,
+           s.user_id,
+           s.type,
+           s.slug,
+           s.name,
+           s.city,
+           s.avatar_url,
+           s.description,
+           u.legal_type,
+           u.seller_profile
+         FROM sellers s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.slug = $1 AND s.is_active = true
+         LIMIT 1`,
+        [value]
+      );
+      return rows[0] || null;
+    }
+
+    const d = load();
+    const sellers = Array.isArray(d.sellers) ? d.sellers : [];
+    let seller = sellers.find(
+      (x) => String(x.slug || "").trim() === value && x.is_active !== false
+    );
+
+    if (!seller) {
+      for (const key of ["shops", "masters"]) {
+        seller = (Array.isArray(d[key]) ? d[key] : []).find(
+          (x) => String(x.slug || "").trim() === value && x.is_active !== false
+        );
+        if (seller) break;
+      }
+    }
+
+    if (!seller) return null;
+
+    const ownerId = String(seller.user_id || seller.userId || seller.owner_id || seller.id || "");
+    const user = (Array.isArray(d.users) ? d.users : []).find(
+      (x) => String(x.id) === ownerId
+    );
+    if (!user) return null;
+
+    return {
+      seller_id: String(seller.id || ownerId),
+      user_id: ownerId,
+      type: seller.type || "shop",
+      slug: seller.slug,
+      name: seller.name || seller.title || "",
+      city: seller.city || seller.sellerCity || "",
+      avatar_url: seller.avatar_url || seller.avatarUrl || null,
+      description: seller.description || "",
+      legal_type: user.legal_type || null,
+      seller_profile: user.seller_profile && typeof user.seller_profile === "object"
+        ? user.seller_profile
+        : {},
+    };
+  }
+
   async function listProductsBySeller(sellerId) {
     if (mode === "postgres") {
       const { rows } = await pg().query(
@@ -1309,8 +1406,253 @@ module.exports = function createRepo(options) {
     return p;
   }
 
+
+  /* ---------- постоянное состояние подписок продавцов ---------- */
+  async function getSubscriptionState(userId) {
+    if (mode === "postgres") {
+      if (!isUuid(String(userId))) return null;
+      const { rows } = await pg().query(
+        "SELECT state FROM seller_subscription_state WHERE user_id=$1",
+        [userId]
+      );
+      return rows[0]?.state || null;
+    }
+    return load().subscriptions?.[String(userId)] || null;
+  }
+
+  async function saveSubscriptionState(userId, state) {
+    if (mode === "postgres") {
+      if (!isUuid(String(userId))) throw new Error("invalid_subscription_user_id");
+      await pg().query(
+        `INSERT INTO seller_subscription_state(user_id,state,updated_at)
+         VALUES($1,$2::jsonb,now())
+         ON CONFLICT(user_id) DO UPDATE
+           SET state=EXCLUDED.state,updated_at=now()`,
+        [userId, JSON.stringify(state || {})]
+      );
+      return state;
+    }
+    const d = load();
+    if (!d.subscriptions) d.subscriptions = {};
+    d.subscriptions[String(userId)] = state || {};
+    save(d);
+    return state;
+  }
+
+  /* ---------- платежи и финансовые документы ---------- */
+  async function getPayment(id) {
+    if (mode === "postgres") {
+      if (!isUuid(String(id))) return null;
+      const { rows } = await pg().query("SELECT * FROM payments WHERE id = $1", [id]);
+      const r = rows[0];
+      return r ? Object.assign({}, r.payload || {}, {
+        id: r.id, user_id: r.user_id, kind: r.kind, legal_type: r.legal_type,
+        amount: Number(r.amount), method: r.method, status: r.status,
+        provider: r.provider, provider_payment_id: r.provider_payment_id,
+        provider_status: r.provider_status, idempotence_key: r.idempotence_key,
+        created_at: r.created_at, updated_at: r.updated_at, paid_at: r.paid_at,
+      }) : null;
+    }
+    return load().payments?.[String(id)] || null;
+  }
+
+  async function createPayment(payment) {
+    if (mode !== "postgres") {
+      const d = load();
+      if (!d.payments) d.payments = {};
+      const existing = Object.values(d.payments).find(
+        x => x.idempotence_key && x.idempotence_key === payment.idempotence_key
+      );
+      if (existing) return existing;
+      d.payments[String(payment.id)] = payment;
+      save(d);
+      return payment;
+    }
+    if (!isUuid(String(payment.id)) || !isUuid(String(payment.user_id))) {
+      throw new Error("invalid_payment_identity");
+    }
+    const key = payment.idempotence_key || ("qf-pay-" + payment.id);
+    await pg().query(
+      `INSERT INTO payments
+        (id,user_id,kind,legal_type,amount,method,status,provider,
+         provider_payment_id,provider_status,idempotence_key,payload)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+       ON CONFLICT DO NOTHING`,
+      [payment.id,payment.user_id,payment.kind,payment.legal_type || "",
+       payment.amount,payment.method,payment.status || "pending",
+       payment.provider || "mock",payment.provider_payment_id || null,
+       payment.provider_status || null,key,JSON.stringify(payment)]
+    );
+    const found = await pg().query(
+      "SELECT * FROM payments WHERE idempotence_key=$1 OR id=$2 LIMIT 1",
+      [key, payment.id]
+    );
+    const r = found.rows[0];
+    if (!r || r.idempotence_key !== key) throw new Error("payment_idempotency_conflict");
+    return Object.assign({}, payment, {
+      id: r.id, status: r.status, provider: r.provider,
+      provider_payment_id: r.provider_payment_id,
+      idempotence_key: r.idempotence_key,
+    });
+  }
+
+  async function savePayment(payment) {
+    if (mode !== "postgres") {
+      const d = load();
+      if (!d.payments) d.payments = {};
+      d.payments[String(payment.id)] = payment;
+      save(d);
+      return payment;
+    }
+    if (!isUuid(String(payment.id))) throw new Error("invalid_payment_id");
+    const { rows } = await pg().query(
+      `UPDATE payments SET
+         kind=$2, legal_type=$3, amount=$4, method=$5, status=$6,
+         provider=$7, provider_payment_id=$8, provider_status=$9,
+         idempotence_key=$10, payload=$11::jsonb,
+         paid_at=$12, updated_at=now()
+       WHERE id=$1 RETURNING id`,
+      [payment.id,payment.kind,payment.legal_type || "",payment.amount,
+       payment.method,payment.status,payment.provider || "mock",
+       payment.provider_payment_id || null,payment.provider_status || null,
+       payment.idempotence_key || ("qf-pay-" + payment.id),
+       JSON.stringify(payment),payment.paid_at || null]
+    );
+    if (!rows.length) throw new Error("payment_not_found");
+    return payment;
+  }
+
+  async function listPaymentsByUser(userId, kind, legalType) {
+    if (mode === "postgres") {
+      if (!isUuid(String(userId))) return [];
+      const { rows } = await pg().query(
+        `SELECT * FROM payments
+          WHERE user_id=$1 AND ($2::text IS NULL OR kind=$2)
+            AND ($3::text IS NULL OR legal_type=$3)
+          ORDER BY created_at DESC`,
+        [userId,kind || null,legalType || null]
+      );
+      return rows.map(r => Object.assign({}, r.payload || {}, {
+        id:r.id,user_id:r.user_id,kind:r.kind,legal_type:r.legal_type,
+        amount:Number(r.amount),method:r.method,status:r.status,
+        provider:r.provider,provider_payment_id:r.provider_payment_id,
+        provider_status:r.provider_status,idempotence_key:r.idempotence_key,
+        created_at:r.created_at,paid_at:r.paid_at
+      }));
+    }
+    return Object.values(load().payments || {}).filter(p =>
+      String(p.user_id) === String(userId) &&
+      (!kind || p.kind === kind) &&
+      (!legalType || p.legal_type === legalType)
+    );
+  }
+
+  async function finalizePayment(payment, ledgerEntry, receipt) {
+    if (mode !== "postgres") {
+      const d = load();
+      if (!d.payments) d.payments = {};
+      const current = d.payments[String(payment.id)];
+      if (!current) throw new Error("payment_not_found");
+      if (current.status === "succeeded") {
+        const old = (d.finance?.receipts || []).find(x => x.payment_id === payment.id);
+        return { transitioned: false, receipt: old || null };
+      }
+      if (current.status !== "pending") throw new Error("payment_not_pending");
+      current.status = "succeeded";
+      current.paid_at = payment.paid_at;
+      Object.assign(current, payment);
+      if (!d.finance) d.finance = { ledger: [], receipts: [] };
+      d.finance.ledger ||= [];
+      d.finance.receipts ||= [];
+      d.finance.ledger.push(ledgerEntry);
+      d.finance.receipts.push(receipt);
+      save(d);
+      return { transitioned: true, receipt };
+    }
+
+    return tx(async client => {
+      const locked = await client.query(
+        "SELECT status FROM payments WHERE id=$1 FOR UPDATE", [payment.id]
+      );
+      if (!locked.rows.length) throw new Error("payment_not_found");
+      if (locked.rows[0].status === "succeeded") {
+        const old = await client.query(
+          "SELECT receipt FROM finance_receipts WHERE payment_id=$1", [payment.id]
+        );
+        return { transitioned: false, receipt: old.rows[0]?.receipt || null };
+      }
+      if (locked.rows[0].status !== "pending") {
+        throw new Error("payment_not_pending");
+      }
+
+      const updated = await client.query(
+        `UPDATE payments SET status='succeeded', paid_at=$2,
+           payload=$3::jsonb, updated_at=now()
+         WHERE id=$1 AND status='pending' RETURNING id`,
+        [payment.id,payment.paid_at,JSON.stringify(payment)]
+      );
+      if (!updated.rowCount) throw new Error("payment_state_conflict");
+
+      await client.query(
+        `INSERT INTO finance_ledger(id,account_id,payment_id,entry)
+         VALUES(gen_random_uuid(),$1,$2,$3::jsonb)
+         ON CONFLICT(payment_id) DO NOTHING`,
+        [payment.user_id,payment.id,JSON.stringify(ledgerEntry)]
+      );
+      await client.query(
+        `INSERT INTO finance_receipts(id,account_id,payment_id,receipt,issued_at)
+         VALUES(gen_random_uuid(),$1,$2,$3::jsonb,$4)
+         ON CONFLICT(payment_id) DO NOTHING`,
+        [payment.user_id,payment.id,JSON.stringify(receipt),receipt.issued_at]
+      );
+      const saved = await client.query(
+        "SELECT receipt FROM finance_receipts WHERE payment_id=$1", [payment.id]
+      );
+      return { transitioned: true, receipt: saved.rows[0]?.receipt || receipt };
+    });
+  }
+
+  async function listFinanceLedger(userId, limit) {
+    if (mode === "postgres") {
+      if (!isUuid(String(userId))) return [];
+      const n = Math.max(1, Math.min(500, Number(limit) || 100));
+      const { rows } = await pg().query(
+        "SELECT entry FROM finance_ledger WHERE account_id=$1 ORDER BY created_at DESC LIMIT $2",
+        [userId,n]
+      );
+      return rows.map(r => r.entry);
+    }
+    return (load().finance?.ledger || [])
+      .filter(x => String(x.account_id) === String(userId))
+      .slice(-Math.max(1,Math.min(500,Number(limit)||100))).reverse();
+  }
+
+  async function listFinanceReceipts(userId, limit) {
+    if (mode === "postgres") {
+      if (!isUuid(String(userId))) return [];
+      const n = Math.max(1, Math.min(500, Number(limit) || 100));
+      const { rows } = await pg().query(
+        "SELECT receipt FROM finance_receipts WHERE account_id=$1 ORDER BY issued_at DESC LIMIT $2",
+        [userId,n]
+      );
+      return rows.map(r => r.receipt);
+    }
+    return (load().finance?.receipts || [])
+      .filter(x => String(x.account_id) === String(userId))
+      .slice(-Math.max(1,Math.min(500,Number(limit)||100))).reverse();
+  }
+
   return {
     mode,
+    getSubscriptionState,
+    saveSubscriptionState,
+    getPayment,
+    createPayment,
+    savePayment,
+    listPaymentsByUser,
+    finalizePayment,
+    listFinanceLedger,
+    listFinanceReceipts,
     isPostgres: mode === "postgres",
     close: async () => { if (ownPool) await ownPool.end(); },
     /* подписки */
@@ -1330,6 +1672,8 @@ module.exports = function createRepo(options) {
     listNotifications,
     /* продавцы */
     getSellerById,
+    getSellerBySlug,
+    getPublicSellerBySlug,
     listProductsBySeller,
     upsertSeller,
     upsertProduct,
