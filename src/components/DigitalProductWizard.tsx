@@ -370,6 +370,26 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               </Field>
               <ListEditor label="Примеры входных запросов" items={d.exampleInputs} onChange={(v) => set("exampleInputs", v)} placeholder="Вопрос клиента…" />
               <ListEditor label="Примеры результатов" items={d.exampleOutputs} onChange={(v) => set("exampleOutputs", v)} placeholder="Ответ модели…" />
+              <div className="rounded-xl border border-line-soft bg-surface p-4 space-y-3">
+                <p className="text-[12px] font-bold text-ink">Дополнительные примеры вывода (outputExamples)</p>
+                {d.outputExamples.map((ex: string, i: number) => (
+                  <div key={i} className="flex gap-2">
+                    <input className="field flex-1 text-[12px]" value={ex} onChange={(e) => { const arr = [...d.outputExamples]; arr[i] = e.target.value; set("outputExamples", arr); }} placeholder="Ещё один пример результата..." />
+                    <button type="button" onClick={() => { const arr = d.outputExamples.filter((_: any, idx: number) => idx !== i); set("outputExamples", arr.length ? arr : [""]); }} className="px-3 rounded-lg border border-line-soft hover:bg-surface text-ink-mute">×</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => set("outputExamples", [...d.outputExamples, ""])} className="text-[12px] text-accent hover:underline">+ Добавить пример</button>
+              </div>
+              <div className="rounded-xl border border-line-soft bg-surface p-4 space-y-3">
+                <p className="text-[12px] font-bold text-ink">Дополнительные примеры вывода (outputExamples)</p>
+                {d.outputExamples.map((ex: string, i: number) => (
+                  <div key={i} className="flex gap-2">
+                    <input className="field flex-1 text-[12px]" value={ex} onChange={(e) => { const arr = [...d.outputExamples]; arr[i] = e.target.value; set("outputExamples", arr); }} placeholder="Ещё один пример результата..." />
+                    <button type="button" onClick={() => { const arr = d.outputExamples.filter((_: any, idx: number) => idx !== i); set("outputExamples", arr.length ? arr : [""]); }} className="px-3 rounded-lg border border-line-soft hover:bg-surface text-ink-mute">×</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => set("outputExamples", [...d.outputExamples, ""])} className="text-[12px] text-accent hover:underline">+ Добавить пример</button>
+              </div>
               <Field label="Целевая модель ИИ">
                 <select className="field" value={d.targetAI} onChange={(e) => set("targetAI", e.target.value as TargetAIModel)}>
                   {["gpt4", "claude", "midjourney", "stable-diffusion", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
