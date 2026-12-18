@@ -24,7 +24,7 @@ import type {
   ModelProvider, BillingCycle, SubscriptionTier,
 } from "../types/digital";
 import {
-  DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
+  DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, LICENSE_DESCRIPTIONS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
 } from "../types/digital";
 import { Btn, Field } from "./ui";
 import { Sparkles } from "lucide-react";
@@ -142,11 +142,16 @@ export function DigitalProductBasics({ d, set }: any) {
                 <Field label="Цена, ₽ (0–1 000 000)" required>
                   <input className="field" type="number" inputMode="numeric" min={0} max={1000000} value={d.price} onChange={(e) => set("price", e.target.value)} placeholder="990" />
                 </Field>
-                <Field label="Тип лицензии" required>
+              <Field label="Тип лицензии" required>
+                <div className="space-y-2">
                   <select className="field" value={d.licenseType} onChange={(e) => set("licenseType", e.target.value as LicenseType)}>
-                    {(Object.keys(LICENSE_LABELS) as LicenseType[]).map((l) => <option key={l} value={l}>{LICENSE_LABELS[l]}</option>)}
+                    {(digitalFormatByType[d.type as DigitalProductType]?.licenseTypes || Object.keys(LICENSE_LABELS)).map((l) => (
+                      <option key={l} value={l}>{LICENSE_LABELS[l as LicenseType]}</option>
+                    ))}
                   </select>
-                </Field>
+                  <p className="text-[11px] text-ink-soft">{LICENSE_DESCRIPTIONS[d.licenseType]}</p>
+                </div>
+              </Field>
               </div>
               <Field label="Версия (major.minor)">
                 <input className="field" value={d.version} onChange={(e) => set("version", e.target.value)} placeholder="1.0" pattern="\d+\.\d+" />

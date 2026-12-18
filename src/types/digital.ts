@@ -326,10 +326,20 @@ export const CONTAINER_META: Record<string, { label: string; icon: string; selle
   external_access: { label: "Внешний доступ", icon: "🚀", sellerUploads: "URL или API-ключ", buyerReceives: "Доступ к сервису + документация" },
 };
 
+export const LICENSE_DESCRIPTIONS: Record<string, string> = {
+  personal: "Только для личного использования. Нельзя использовать в коммерческих проектах или перепродавать.",
+  commercial: "Можно использовать в коммерческих проектах. Нельзя перепродавать в исходном виде.",
+  extended: "Расширенная лицензия: можно использовать в продуктах на продажу (например, в шаблонах, играх, приложениях).",
+  editorial: "Только для редакционного использования (новости, обзоры, критика). Нельзя использовать в рекламе или коммерции.",
+};
+
+
 export const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: "Личное использование",
   commercial: "Коммерческое использование",
   extended: "Расширенная (перепродажа в составе продукта)",
+
+
   editorial: "Редакционная (новости/обзоры)",
 };
 
