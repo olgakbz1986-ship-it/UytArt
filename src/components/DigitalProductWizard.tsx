@@ -95,6 +95,7 @@ export function buildDigitalPayload(d: any) {
       deliveryConfig: d.deliveryConfig || undefined,
       priceVariants: d.priceVariants || undefined,
       aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
+      gallery: d.gallery?.filter(Boolean) || undefined, videoPreviewUrl: d.videoPreviewUrl || undefined, outputExamples: d.outputExamples?.filter(Boolean) || undefined,
       step: d.step ?? 1,
       containerType: d.containerType || undefined,
     };
@@ -358,6 +359,17 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               </div>
             </div>
           )}
+              <div className="rounded-2xl border border-line-soft p-4 space-y-4">
+                <p className="font-bold text-[13.5px] text-ink mb-1">Расширенные медиа</p>
+                <Field label="Видео-превью (URL)">
+                  <input className="field" value={d.videoPreviewUrl} onChange={(e) => set("videoPreviewUrl", e.target.value)} placeholder="https://..." />
+                </Field>
+                <div>
+                  <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до 10 URL, по одному на строку)</p>
+                  <textarea className="field min-h-[100px]" value={d.gallery.join("\n")} onChange={(e) => set("gallery", e.target.value.split("\n").filter(Boolean).slice(0, 10))} placeholder="https://...\nhttps://..." />
+                  <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/10</p>
+                </div>
+              </div>
                 {d.previewMode === "3d" && d.previewUrl && (
                   <div className="mt-3 w-full h-[200px] rounded-xl border border-line-soft overflow-hidden">
                     <Model3DViewer url={d.previewUrl} className="w-full h-full" />
@@ -371,16 +383,6 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               </Field>
               <ListEditor label="Примеры входных запросов" items={d.exampleInputs} onChange={(v) => set("exampleInputs", v)} placeholder="Вопрос клиента…" />
               <ListEditor label="Примеры результатов" items={d.exampleOutputs} onChange={(v) => set("exampleOutputs", v)} placeholder="Ответ модели…" />
-              <div className="rounded-xl border border-line-soft bg-surface p-4 space-y-3">
-                <p className="text-[12px] font-bold text-ink">Дополнительные примеры вывода (outputExamples)</p>
-                {d.outputExamples.map((ex: string, i: number) => (
-                  <div key={i} className="flex gap-2">
-                    <input className="field flex-1 text-[12px]" value={ex} onChange={(e) => { const arr = [...d.outputExamples]; arr[i] = e.target.value; set("outputExamples", arr); }} placeholder="Ещё один пример результата..." />
-                    <button type="button" onClick={() => { const arr = d.outputExamples.filter((_: any, idx: number) => idx !== i); set("outputExamples", arr.length ? arr : [""]); }} className="px-3 rounded-lg border border-line-soft hover:bg-surface text-ink-mute">×</button>
-                  </div>
-                ))}
-                <button type="button" onClick={() => set("outputExamples", [...d.outputExamples, ""])} className="text-[12px] text-accent hover:underline">+ Добавить пример</button>
-              </div>
               <div className="rounded-xl border border-line-soft bg-surface p-4 space-y-3">
                 <p className="text-[12px] font-bold text-ink">Дополнительные примеры вывода (outputExamples)</p>
                 {d.outputExamples.map((ex: string, i: number) => (
@@ -567,6 +569,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           step: editing.step ?? 1,
           containerType: e.containerType || "",
           previewName: editing.previewUrl.split("/").pop() || "", testDriveLimit: editing.testDriveLimit,
+          gallery: editing.gallery || [], videoPreviewUrl: editing.videoPreviewUrl || "", outputExamples: editing.outputExamples?.length ? editing.outputExamples : [""],
           deliveryConfig: e.deliveryConfig || null,
           priceVariants: e.priceVariants || null,
           systemPrompt: e.systemPrompt || "", exampleInputs: e.exampleInputs?.length ? e.exampleInputs : [""],
