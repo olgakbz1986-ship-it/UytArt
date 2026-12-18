@@ -53,7 +53,7 @@ export const emptyDraft = () => ({
   title: "", description: "", price: "", licenseType: "personal" as LicenseType, version: "1.0",
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
   deliveryConfig: null as { maxDownloads: number; linkLifetime: string } | null,
-  deliveryConfig: null as { maxDownloads: number; linkLifetime: string } | null,
+  priceVariants: null as { personal?: number; commercial?: number; extended?: number } | null,
   previewMode: "image" as "image" | "video" | "demo" | "3d",
   step: 1,
   containerType: "",
@@ -92,7 +92,7 @@ export function buildDigitalPayload(d: any) {
       price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
       fileUrl: d.fileUrl, previewUrl: d.previewUrl, previewMode: d.previewMode, testDriveLimit: Number(d.testDriveLimit) || 2,
       deliveryConfig: d.deliveryConfig || undefined,
-      deliveryConfig: d.deliveryConfig || undefined,
+      priceVariants: d.priceVariants || undefined,
       aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
       step: d.step ?? 1,
       containerType: d.containerType || undefined,
@@ -201,6 +201,22 @@ export function DigitalProductBasics({ d, set }: any) {
                     </Field>
                   </div>
                   <p className="text-[11px] text-ink-soft mt-2">Покупатель сможет скачать товар ограниченное число раз в течение указанного срока.</p>
+                </div>
+              )}
+              {d.type && (digitalFormatByType[d.type as DigitalProductType]?.licenseTypes || []).length > 1 && (
+                <div className="rounded-xl border border-line-soft bg-surface p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">💰 Варианты цены</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {["personal", "commercial", "extended"].map((license) => (
+                      <Field key={license} label={`${LICENSE_LABELS[license as LicenseType]}`}>
+                        <input className="field" type="number" inputMode="numeric" min={0} max={1000000}
+                          value={d.priceVariants?.[license as keyof typeof d.priceVariants] ?? ""}
+                          onChange={(e) => set("priceVariants", { ...d.priceVariants, [license]: Number(e.target.value) || undefined })}
+                          placeholder="Не задано" />
+                      </Field>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-ink-soft mt-2">Укажите разные цены для каждой лицензии. Если поле пустое — используется базовая цена.</p>
                 </div>
               )}
               {d.type && digitalFormatByType[d.type as DigitalProductType]?.deliveryLimits && (
@@ -531,8 +547,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           containerType: e.containerType || "",
           previewName: editing.previewUrl.split("/").pop() || "", testDriveLimit: editing.testDriveLimit,
           deliveryConfig: e.deliveryConfig || null,
-          deliveryConfig: e.deliveryConfig || null,
-          techStack: (e.techStack || []).join(", "), demoUrl: e.demoUrl || "", includesSourceCode: !!e.includesSourceCode,
+          priceVariants: e.priceVariants || null,
           systemPrompt: e.systemPrompt || "", exampleInputs: e.exampleInputs?.length ? e.exampleInputs : [""],
           exampleOutputs: e.exampleOutputs?.length ? e.exampleOutputs : [""], targetAI: e.targetAI || "gpt4",
           skillFormat: e.skillFormat || "json", compatibleAgents: (e.compatibleAgents || []).join(", "), documentation: e.documentation || "",
