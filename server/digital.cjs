@@ -27,6 +27,37 @@ function publicDigitalProduct(product) {
   return safe;
 }
 
+/* ---------- Quantiform (этап 12B): валидация контейнера, доставки, вариантов цены, медиа ---------- */
+function validateQuantiformFields(b, typeConfig) {
+  if (b.containerType !== undefined && b.containerType !== typeConfig.containerType) return "bad_container_type";
+  if (b.deliveryConfig !== undefined) {
+    const dc = b.deliveryConfig;
+    if (!dc || typeof dc !== "object" || Array.isArray(dc)) return "bad_delivery_config";
+    if (typeof dc.maxDownloads !== "number" || !Number.isInteger(dc.maxDownloads) || (dc.maxDownloads !== -1 && (dc.maxDownloads < 1 || dc.maxDownloads > 100))) return "bad_max_downloads";
+    if (!["24h", "7d", "30d", "lifetime"].includes(dc.linkLifetime)) return "bad_link_lifetime";
+  }
+  if (b.priceVariants !== undefined) {
+    const pv = b.priceVariants;
+    if (!pv || typeof pv !== "object" || Array.isArray(pv)) return "bad_price_variants";
+    for (const key of ["personal", "commercial", "extended"]) {
+      if (pv[key] !== undefined && (typeof pv[key] !== "number" || pv[key] < 0 || pv[key] > 1000000)) return "bad_price_variants";
+    }
+  }
+  if (b.gallery !== undefined) {
+    if (!Array.isArray(b.gallery) || b.gallery.length > 10) return "bad_gallery";
+    for (const url of b.gallery) {
+      if (typeof url !== "string" || !storage.hasPublicPreview(url)) return "bad_gallery_item";
+    }
+  }
+  if (b.videoPreviewUrl !== undefined && b.videoPreviewUrl !== "") {
+    if (typeof b.videoPreviewUrl !== "string" || !storage.hasPublicPreview(b.videoPreviewUrl)) return "bad_video_preview";
+  }
+  if (b.outputExamples !== undefined) {
+    if (!Array.isArray(b.outputExamples) || b.outputExamples.some((x) => typeof x !== "string")) return "bad_output_examples";
+  }
+  return null;
+}
+
 /* ---------- хранилище записей (JSON-dev) ---------- */
 const FILE = path.resolve(process.env.DIGITAL_DB_FILE || path.join(__dirname, "dev-db.json"));
 function load() { return fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")) : {}; }
@@ -148,6 +179,7 @@ function mount(app, { guard, softGuard, db }) {
         if (description.length < 20 || description.length > 2000) return res.status(400).json({ error: "bad_description" });
         if (typeof b.price !== "number" || b.price < 0 || b.price > 1000000) return res.status(400).json({ error: "bad_price" });
         if (!["personal", "commercial", "extended", "editorial"].includes(b.licenseType)) return res.status(400).json({ error: "bad_license" });
+        const qErr = validateQuantiformFields(b, typeConfig); if (qErr) return res.status(400).json({ error: qErr });
         for (const field of typeConfig.requiredFields) {
           const value = b[field];
           const present = Array.isArray(value) ? value.length > 0
@@ -189,6 +221,7 @@ function mount(app, { guard, softGuard, db }) {
         "platform", "gameEngine", "designApplications", "dimensions", "genre", "durationSeconds",
         "language", "author", "pageCount", "level", "duration", "curriculum", "integrations",
         "previewMode", "aiCover", "aiBullets", "step",
+        "gallery", "videoPreviewUrl", "outputExamples", "priceVariants",
       ];
       const product = {
         ...(existing || {}),
@@ -199,6 +232,8 @@ function mount(app, { guard, softGuard, db }) {
         description,
         price: typeof b.price === "number" ? b.price : 0,
         licenseType: b.licenseType || typeConfig.defaultLicense,
+        containerType: b.containerType || existing?.containerType || typeConfig.containerType,
+        deliveryConfig: b.deliveryConfig || existing?.deliveryConfig || { ...typeConfig.deliveryLimits },
         version: typeof b.version === "string" && b.version ? b.version : existing?.version || "1.0",
         fileUrl: typeof b.fileUrl === "string" ? b.fileUrl : existing?.fileUrl || "",
         previewUrl: typeof b.previewUrl === "string" ? b.previewUrl : existing?.previewUrl || "",
@@ -239,6 +274,7 @@ function mount(app, { guard, softGuard, db }) {
           if (typeof merged.description !== "string" || merged.description.trim().length < 20 || merged.description.trim().length > 2000) { failure = "bad_description"; return; }
           if (typeof merged.price !== "number" || merged.price < 0 || merged.price > 1000000) { failure = "bad_price"; return; }
           if (!["personal", "commercial", "extended", "editorial"].includes(merged.licenseType)) { failure = "bad_license"; return; }
+          const qErr = validateQuantiformFields(merged, typeConfig); if (qErr) { failure = qErr; return; }
           for (const field of typeConfig.requiredFields) {
             const value = merged[field];
             const present = Array.isArray(value) ? value.length > 0
