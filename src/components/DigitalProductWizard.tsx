@@ -24,7 +24,7 @@ import type {
   ModelProvider, BillingCycle, SubscriptionTier,
 } from "../types/digital";
 import {
-  DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, digitalFormatByType, PREVIEW_FILE_FORMATS,
+  DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
 } from "../types/digital";
 import { Btn, Field } from "./ui";
 import { Sparkles } from "lucide-react";
@@ -54,6 +54,7 @@ export const emptyDraft = () => ({
   fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
   previewMode: "image" as "image" | "video" | "demo" | "3d",
   step: 1,
+  containerType: "",
   aiCover: "", aiBullets: [] as string[],
   /* site */ techStack: "", demoUrl: "", includesSourceCode: false,
   /* prompt */ systemPrompt: "", exampleInputs: [""], exampleOutputs: [""], targetAI: "gpt4" as TargetAIModel,
@@ -90,6 +91,7 @@ export function buildDigitalPayload(d: any) {
       fileUrl: d.fileUrl, previewUrl: d.previewUrl, previewMode: d.previewMode, testDriveLimit: Number(d.testDriveLimit) || 2,
       aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
       step: d.step ?? 1,
+      containerType: d.containerType || undefined,
     };
     if (d.type === "site") Object.assign(base, { techStack: splitList(d.techStack), demoUrl: d.demoUrl.trim() || undefined, includesSourceCode: d.includesSourceCode });
     if (d.type === "prompt") Object.assign(base, { systemPrompt: d.systemPrompt, exampleInputs: d.exampleInputs.filter(Boolean), exampleOutputs: d.exampleOutputs.filter(Boolean), targetAI: d.targetAI });
@@ -149,6 +151,26 @@ export function DigitalProductBasics({ d, set }: any) {
               <Field label="Версия (major.minor)">
                 <input className="field" value={d.version} onChange={(e) => set("version", e.target.value)} placeholder="1.0" pattern="\d+\.\d+" />
               </Field>
+              {d.type && digitalFormatByType[d.type as DigitalProductType]?.containerType && (
+                <div className="rounded-xl border border-line-soft bg-surface p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">📦 Контейнер доставки</p>
+                  {(() => {
+                    const ct = digitalFormatByType[d.type as DigitalProductType].containerType;
+                    const meta = CONTAINER_META[ct];
+                    if (!meta) return null;
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[18px]">{meta.icon}</span>
+                          <span className="font-semibold text-[14px]">{meta.label}</span>
+                        </div>
+                        <p className="text-[12px] text-ink-soft"><strong>Вы загружаете:</strong> {meta.sellerUploads}</p>
+                        <p className="text-[12px] text-ink-soft"><strong>Покупатель получает:</strong> {meta.buyerReceives}</p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
               {(d.type === "prompt" || d.type === "agent") && (
                 <Field label="Лимит бесплатных тест-драйвов">
                   <input className="field" type="number" inputMode="numeric" min={0} max={10} value={d.testDriveLimit} onChange={(e) => set("testDriveLimit", Number(e.target.value))} />
@@ -451,6 +473,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           price: String(editing.price), licenseType: editing.licenseType, version: editing.version,
           fileUrl: editing.fileUrl, fileName: editing.fileUrl.split("/").pop() || "", previewUrl: editing.previewUrl,
           step: editing.step ?? 1,
+          containerType: e.containerType || "",
           previewName: editing.previewUrl.split("/").pop() || "", testDriveLimit: editing.testDriveLimit,
           techStack: (e.techStack || []).join(", "), demoUrl: e.demoUrl || "", includesSourceCode: !!e.includesSourceCode,
           systemPrompt: e.systemPrompt || "", exampleInputs: e.exampleInputs?.length ? e.exampleInputs : [""],
@@ -727,7 +750,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
           <div className="flex gap-6 items-start">
             <div className="flex-1 min-w-0">
-          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => { set("type", t); set("previewMode", digitalFormatByType[t].defaultPreviewMode as Draft["previewMode"]); }} />}
+          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => { set("type", t); set("containerType", digitalFormatByType[t].containerType); set("previewMode", digitalFormatByType[t].defaultPreviewMode as Draft["previewMode"]); }} />}
 
           {step === 2 && <DigitalProductBasics d={d} set={set} />}
 

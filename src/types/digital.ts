@@ -317,6 +317,15 @@ export function getCategoriesByType(type: DigitalProductType): string[] {
     .filter((slug) => digitalFormatByCategory[slug].types.includes(type));
 }
 
+export const CONTAINER_META: Record<string, { label: string; icon: string; sellerUploads: string; buyerReceives: string }> = {
+  zip: { label: "ZIP-архив", icon: "📦", sellerUploads: "Один .zip с README и файлами", buyerReceives: "Ссылка на скачивание ZIP" },
+  pdf: { label: "PDF / документ", icon: "📄", sellerUploads: "PDF, EPUB или Markdown", buyerReceives: "Ссылка на скачивание документа" },
+  license_key: { label: "Лицензионный ключ", icon: "🔑", sellerUploads: "Файл + генератор ключей", buyerReceives: "Ключ + файл + инструкция по активации" },
+  shareable_link: { label: "Ссылка на дублирование", icon: "🔗", sellerUploads: "Публичная ссылка на шаблон", buyerReceives: "Ссылка + инструкция по дублированию" },
+  demo_import: { label: "Demo + импорт", icon: "🌐", sellerUploads: "Demo URL + файл импорта", buyerReceives: "Доступ к demo + файл импорта в один клик" },
+  external_access: { label: "Внешний доступ", icon: "🚀", sellerUploads: "URL или API-ключ", buyerReceives: "Доступ к сервису + документация" },
+};
+
 export const LICENSE_LABELS: Record<LicenseType, string> = {
   personal: "Личное использование",
   commercial: "Коммерческое использование",
