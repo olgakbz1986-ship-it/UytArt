@@ -28,6 +28,30 @@ export interface RequiredMedia {
   video: boolean;
   outputExample: boolean;
 }
+
+/** Один артефакт товара (файл, превью, миниатюра и т.д.) */
+export interface DigitalFileEntry {
+  url: string;
+  name: string;
+  mime: string;
+  size: number;
+  sha256?: string;
+  thumb?: string;          /* URL миниатюры */
+  status?: "ready" | "processing" | "failed" | "needs_conversion";
+  needsConversion?: boolean;
+  errorMessage?: string;   /* человеческий текст ошибки */
+}
+
+/** Реестр всех артефактов цифрового товара */
+export interface DigitalFilesRegistry {
+  product?: DigitalFileEntry;      /* приватный исходник */
+  preview?: DigitalFileEntry;      /* публичное главное превью */
+  gallery?: DigitalFileEntry[];    /* до 10 изображений */
+  video?: DigitalFileEntry;        /* видео-превью */
+  thumbs?: Record<string, string>; /* миниатюры для каталога */
+  container?: DigitalFileEntry;    /* собранный контейнер доставки */
+  meta?: Record<string, any>;      /* хеши, размеры, MIME, статусы */
+}
 export type DigitalProductStatus = "published" | "archived" | "draft";
 
 export interface DigitalStats {
@@ -63,6 +87,7 @@ export interface DigitalProduct {
   gallery?: string[];              /* до 10 изображений */
   videoPreviewUrl?: string;
   outputExamples?: string[];       /* для промптов */
+  files?: DigitalFilesRegistry;    /* реестр артефактов (опционально = обратимая совместимость) */
   updatedAt: string;
 }
 
