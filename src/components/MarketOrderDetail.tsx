@@ -352,7 +352,7 @@ export default function MarketOrderDetail({ order, onClose, role = "other", onSt
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-surface w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="qf-glow-hover bg-surface w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Шапка */}
         <div className="flex items-center justify-between p-5 border-b border-line-soft shrink-0">
           <div>

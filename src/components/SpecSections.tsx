@@ -26,7 +26,7 @@ export function SpecSections({ category, specs }: { category: string; specs: Spe
   return (
     <div className="space-y-4 mt-4">
       {sections.map(({ group, rows }) => (
-        <div key={group.id} className="bg-surface rounded-2xl shadow-card overflow-hidden">
+        <div key={group.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
           <div className="px-5 py-3 bg-cream/70 border-b border-line-soft">
             <span className="text-[13px] font-bold text-ink">{group.icon} {group.label}</span>
           </div>
@@ -39,7 +39,7 @@ export function SpecSections({ category, specs }: { category: string; specs: Spe
         </div>
       ))}
       {rest.length > 0 && (
-        <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
           <div className="px-5 py-3 bg-cream/70 border-b border-line-soft">
             <span className="text-[13px] font-bold text-ink">📋 Дополнительные характеристики</span>
           </div>

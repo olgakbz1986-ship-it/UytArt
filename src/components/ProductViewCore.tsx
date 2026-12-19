@@ -85,7 +85,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
   const main = media[mainIdx] || media[0];
 
   return (
-    <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
+    <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
       {/* ВЕРХ: галерея + инфо */}
       <div className="grid md:grid-cols-2 gap-8 p-6 md:p-8">
         {/* Галерея */}
@@ -209,7 +209,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
           {tab === "desc" && <p className="text-[15px] leading-[1.75] text-ink-soft whitespace-pre-wrap">{p.description || "Описание не заполнено"}</p>}
           {tab === "specs" && (
             <div className="space-y-4">
-              <div className="bg-surface rounded-2xl shadow-card overflow-hidden border border-line-soft">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden border border-line-soft">
                 {[["Материалы", "—"], ["Производитель", p.manufacturer || "—"], ["Теги", (p.tags || []).map((t) => "#" + t).join(" ") || "—"], ["Категория", p.categoryName || "—"], ["Артикул", p.sku || "—"]]
                   .filter(([, v]) => v && v !== "—")
                   .map(([k, v], i) => (

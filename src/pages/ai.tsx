@@ -161,7 +161,7 @@ export default function AiPage() {
       {/* §2.1: платная стена с предложением апгрейда/пакета сверх лимита */}
       {limitWall && (
         <div className="fixed inset-0 z-50 bg-dark/50 flex items-center justify-center p-6" onClick={() => setLimitWall(null)}>
-          <div className="bg-surface rounded-2xl shadow-lift max-w-sm w-full p-6 text-center pop-in" onClick={(e) => e.stopPropagation()}>
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift max-w-sm w-full p-6 text-center pop-in" onClick={(e) => e.stopPropagation()}>
             <p className="text-[34px] mb-2">🔒</p>
             <h4 className="font-display font-bold text-[18px] text-ink mb-1">{limitWall.title}</h4>
             {limitWall.limit >= 0 && (
@@ -201,7 +201,7 @@ export default function AiPage() {
       {/* ДИАЛОГ */}
       {mode === "chat" && (
         <div className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
-          <div className="bg-surface rounded-2xl shadow-card flex flex-col" style={{ height: "min(620px, calc(100vh - 260px))" }}>
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card flex flex-col" style={{ height: "min(620px, calc(100vh - 260px))" }}>
             <div ref={listRef} className="flex-1 overflow-y-auto p-6 space-y-4">
               {messages.length === 0 && (
                 <div className="h-full flex flex-col items-center justify-center text-center px-6">
@@ -249,7 +249,7 @@ export default function AiPage() {
             </div>
           </div>
 
-          <aside className="bg-surface rounded-2xl shadow-card p-5">
+          <aside className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-widest text-ink-mute mb-3">Рекомендации · {results.length}</p>
             {results.length === 0 ? (
               <p className="text-[13px] text-ink-soft py-8 text-center">Здесь появятся подобранные товары с ценами.</p>
@@ -277,7 +277,7 @@ export default function AiPage() {
       {/* ФОТО КОМНАТЫ */}
       {mode === "room" && (
         <div className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
-          <div className="bg-surface rounded-2xl shadow-card p-6">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
             {!roomUrl ? (
               <label className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-line rounded-2xl px-6 py-20 text-center cursor-pointer hover:border-ai hover:bg-ai-soft/40 transition-colors">
                 <ScanLine size={34} className="text-ai" />
@@ -315,7 +315,7 @@ export default function AiPage() {
             )}
           </div>
 
-          <aside className="bg-surface rounded-2xl shadow-card p-5">
+          <aside className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-widest text-ink-mute mb-3">
               {spotOpen === null ? "Горячие точки" : HOTSPOTS[spotOpen].cat}
             </p>
@@ -356,7 +356,7 @@ export default function AiPage() {
       {/* ПОИСК ПО ФОТО */}
       {mode === "photo" && (
         <div>
-          <div className="bg-surface rounded-2xl shadow-card p-6 mb-6">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 mb-6">
             {!photoImg ? (
               <label className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-line rounded-2xl px-6 py-16 text-center cursor-pointer hover:border-ai hover:bg-ai-soft/40 transition-colors">
                 <Camera size={34} className="text-ai" />
@@ -386,7 +386,7 @@ export default function AiPage() {
           {!searching && results.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
               {results.map((p, i) => (
-                <div key={p.id} className="bg-surface rounded-2xl shadow-card overflow-hidden fade-up" style={{ animationDelay: `${i * 60}ms` }}>
+                <div key={p.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden fade-up" style={{ animationDelay: `${i * 60}ms` }}>
                   <div className="relative aspect-[4/4.6] group">
                     <ProductImg p={p} variant={i % 5} />
                     <Badge tone="success" className="absolute top-2 left-2">{96 - i * 4}% сходство</Badge>

@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { X, CheckCircle2, Lock } from "lucide-react";
 
 /* ---------- кнопки ---------- */
-export function Btn({ children, onClick, variant = "primary", size = "md", disabled, className = "", title }: {
+export function Btn({ children, onClick, variant = "primary", size = "md", disabled, className = "", title, glow = false }: {
   children: ReactNode; onClick?: () => void; variant?: "primary" | "outline" | "dark" | "ghost" | "danger";
-  size?: "sm" | "md" | "lg"; disabled?: boolean; className?: string; title?: string;
+  size?: "sm" | "md" | "lg"; disabled?: boolean; className?: string; title?: string; glow?: boolean;
 }) {
   const sizes = { sm: "h-10 px-4 text-[13px]", md: "h-[46px] px-5 text-sm", lg: "h-[52px] px-7 text-[15px]" };
   const variants = {
@@ -20,7 +20,7 @@ export function Btn({ children, onClick, variant = "primary", size = "md", disab
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] transition-all duration-200 ease-out cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] transition-all duration-200 ease-out cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] ${sizes[size]} ${variants[variant]} ${glow ? "qf-glow" : ""} ${className}`}
     >
       {children}
     </button>
@@ -233,7 +233,7 @@ export function SettingsSection({ title, icon, minLevel, level, nextLabel, accen
   const locked = level < minLevel;
   if (locked) {
     return (
-      <div className="bg-surface rounded-2xl shadow-card p-5 opacity-70 border border-dashed border-line">
+      <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5 opacity-70 border border-dashed border-line">
         <div className="flex items-center gap-2.5 mb-2">
           <span className="w-8 h-8 rounded-[10px] bg-line-soft text-ink-mute flex items-center justify-center shrink-0">{icon}</span>
           <p className="font-display font-bold text-[15px] text-ink-soft flex-1">{title}</p>
@@ -244,7 +244,7 @@ export function SettingsSection({ title, icon, minLevel, level, nextLabel, accen
     );
   }
   return (
-    <div className="bg-surface rounded-2xl shadow-card p-5">
+    <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
       <div className="flex items-center gap-2.5 mb-4">
         <span className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0" style={{ background: `${accent}22`, color: accent }}>{icon}</span>
         <p className="font-display font-bold text-[15px] text-ink flex-1">{title}</p>

@@ -633,3 +633,142 @@ body { background-attachment: fixed; }
   0%   { background-position: 0 0; }
   100% { background-position: 100% 0; }
 }
+
+/* QF PREMIUM GLOW BORDER */
+@property --qf-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes qf-spin { to { --qf-angle: 360deg; } }
+.qf-glow { position: relative; isolation: isolate; }
+.qf-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--qf-angle),
+    #0b2a1f 0deg,
+    #1e3a2f 60deg,
+    #2d5f4c 140deg,
+    #d4a574 220deg,
+    #f6f3eb 280deg,
+    #d98e32 320deg,
+    #0b2a1f 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  animation: qf-spin 7s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 6px rgba(212, 165, 116, 0.25));
+}
+.qf-glow--slow::before { animation-duration: 12s; }
+.qf-glow--fast::before { animation-duration: 5s; }
+[data-theme="dark"] .qf-glow::before {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(212, 165, 116, 0.35));
+}
+@media (prefers-reduced-motion: reduce) {
+  .qf-glow::before { animation: none; --qf-angle: 120deg; }
+}
+
+
+/* QF PREMIUM GLOW BORDER — HOVER */
+.qf-glow-hover { position: relative; isolation: isolate; }
+.qf-glow-hover::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--qf-angle),
+    #0b2a1f 0deg,
+    #1e3a2f 60deg,
+    #2d5f4c 140deg,
+    #d4a574 220deg,
+    #f6f3eb 280deg,
+    #d98e32 320deg,
+    #0b2a1f 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  animation: qf-spin 9s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+  filter: drop-shadow(0 0 6px rgba(212, 165, 116, 0.25));
+}
+.qf-glow-hover:hover::before,
+.qf-glow-hover:focus-visible::before { opacity: 0.95; }
+
+/* Мягкий вариант для карточек товаров — тоньше и спокойнее */
+.qf-glow-hover--soft::before {
+  inset: -1px;
+  padding: 1px;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px rgba(212, 165, 116, 0.2));
+}
+.qf-glow-hover--soft:hover::before,
+.qf-glow-hover--soft:focus-visible::before { opacity: 0.75; }
+
+[data-theme="dark"] .qf-glow-hover:hover::before,
+[data-theme="dark"] .qf-glow-hover:focus-visible::before { opacity: 1; }
+[data-theme="dark"] .qf-glow-hover--soft:hover::before { opacity: 0.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-glow-hover::before { animation: none; --qf-angle: 120deg; }
+}
+
+
+/* QF GLOW INNER (для overflow-hidden) */
+.qf-glow-hover--inner::before,
+.qf-glow-hover--soft.qf-glow-hover--inner::before {
+  inset: 0;
+  padding: 0;
+  border-radius: inherit;
+  /* обводка по внутреннему краю: используем border-image-подобный приём через mask */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  /* толщина внутренней обводки */
+  border: 1.5px solid transparent;
+  background-clip: padding-box, border-box;
+  background-origin: padding-box, border-box;
+  /* перекрываем background из базового класса: рисуем только рамку */
+  background: conic-gradient(
+    from var(--qf-angle),
+    #0b2a1f 0deg,
+    #1e3a2f 60deg,
+    #2d5f4c 140deg,
+    #d4a574 220deg,
+    #f6f3eb 280deg,
+    #d98e32 320deg,
+    #0b2a1f 360deg
+  );
+  /* вырезаем центр: оставляем только рамку толщиной 1.5px */
+  -webkit-mask:
+    linear-gradient(#000 0 0) padding-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  padding: 1.5px;
+  box-sizing: border-box;
+}
+.qf-glow-hover--soft.qf-glow-hover--inner::before {
+  padding: 1px;
+  filter: drop-shadow(0 0 4px rgba(212, 165, 116, 0.2));
+}

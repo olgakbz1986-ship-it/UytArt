@@ -105,7 +105,7 @@ export function ChatModal({ open, onClose, kind, product, order }: {
             </div>
           ) : (
             <div key={m.id} className={`flex ${m.role === "buyer" ? "justify-end" : "justify-start"} fade-up`}>
-              <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${m.role === "buyer" ? "bg-dark text-cream rounded-br-[6px]" : "bg-surface text-ink shadow-card rounded-bl-[6px]"}`}>
+              <div className={`qf-glow-hover max-w-[78%] rounded-2xl px-4 py-2.5 ${m.role === "buyer" ? "bg-dark text-cream rounded-br-[6px]" : "bg-surface text-ink shadow-card rounded-bl-[6px]"}`}>
                 <p className={`text-[11px] font-bold mb-0.5 ${m.role === "buyer" ? "text-accent" : "text-accent-deep"}`}>{m.name}</p>
                 {m.blocked ? (
                   <p className="text-[13px] blur-[5px] select-none" aria-hidden="true">{m.text}</p>

@@ -53,7 +53,7 @@ export type Tab = "orders" | "agent" | "favorites" | "subscriptions" | "feed" | 
 /* Простой доступный fallback для Suspense-обёрток ленивых вкладок (п.2). */
 function TabFallback() {
   return (
-    <div role="status" aria-live="polite" className="bg-surface rounded-2xl shadow-card p-8 text-center text-ink-soft">
+    <div role="status" aria-live="polite" className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center text-ink-soft">
       Загружаем раздел…
     </div>
   );
@@ -462,14 +462,14 @@ export default function ProfilePage() {
       {tab === "custom" && (
         <div className="fade-up space-y-3">
           {myMarketOrders.length === 0 ? (
-            <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
               <p className="text-[44px] mb-3">🛠️</p>
               <p className="font-display font-bold text-[19px] text-ink mb-2">Индивидуальных заказов нет</p>
               <Link to="/market" className="text-[14px] font-bold text-accent-deep hover:text-accent transition-colors">Разместить заказ на бирже →</Link>
             </div>
           ) : (
             myMarketOrders.map((o) => (
-              <div key={o.id} className="bg-surface rounded-2xl shadow-card p-5">
+              <div key={o.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <p className="font-bold text-[15px] text-ink">{o.title}</p>
                   {(o as any).agentDraft && <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-soft text-accent-deep text-[10.5px] font-bold">Черновик агента</span>}
@@ -623,7 +623,7 @@ export default function ProfilePage() {
 
           {/* Куратор — «Премиум» */}
 
-          <div className="bg-surface rounded-2xl shadow-card p-5">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
             <p className="text-[13px] font-semibold text-ink mb-1 flex items-center gap-2"><CreditCard size={16} className="text-accent-deep" /> Тариф: {PLAN_NAME[buyerPlan]}</p>
             <Link to="/plans" className="text-[13px] font-bold text-accent-deep hover:text-accent underline">Управлять подпиской</Link>
           </div>

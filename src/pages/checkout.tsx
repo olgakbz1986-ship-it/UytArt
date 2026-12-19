@@ -66,7 +66,7 @@ export function CartPage() {
       <h1 className="font-display font-bold text-[clamp(26px,3vw,34px)] text-ink mb-7">Корзина</h1>
       <div className="space-y-3.5">
         {rows.map((r) => (
-          <div key={r.productId} className="bg-surface rounded-2xl shadow-card p-4 flex items-center gap-3 sm:gap-4">
+          <div key={r.productId} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-4 flex items-center gap-3 sm:gap-4">
             <Link to={`/product/${r.p!.slug}`} className="w-[64px] h-[56px] xs:w-[84px] xs:h-[72px] rounded-[10px] overflow-hidden shrink-0 group">
               <ProductImg p={r.p!} />
             </Link>
@@ -86,7 +86,7 @@ export function CartPage() {
         ))}
       </div>
 
-      <div className="mt-7 bg-surface rounded-2xl shadow-card p-6 md:max-w-[420px] md:ml-auto">
+      <div className="qf-glow-hover mt-7 bg-surface rounded-2xl shadow-card p-6 md:max-w-[420px] md:ml-auto">
         {lim.discountPct > 0 && discount > 0 && (
           <p className="flex justify-between text-[13.5px] mb-2 text-[#4d7327] font-semibold">
             <span>Скидка тарифа {lim.discountPct}%</span><span>−{fmt(discount)}</span>
@@ -283,7 +283,7 @@ export function CheckoutPage() {
       <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
         <div className="space-y-6">
           {/* адрес */}
-          <div className="bg-surface rounded-2xl shadow-card p-6">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
             <h2 className="font-display font-bold text-[18px] text-ink mb-4">1. Адрес доставки</h2>
             <div className="space-y-2.5">
               {addresses.map((a) => (
@@ -308,7 +308,7 @@ export function CheckoutPage() {
           />
 
           {/* оплата */}
-          <div className="bg-surface rounded-2xl shadow-card p-6">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
             <h2 className="font-display font-bold text-[18px] text-ink mb-4">3. Оплата</h2>
             <div className="grid sm:grid-cols-3 gap-2.5">
               {([["card", "Карта (ЮKassa)", CreditCard], ["sbp", "СБП", Smartphone], ["wallet", "Кошелёк", Wallet]] as const).map(([id, label, Ic]) => (
@@ -324,7 +324,7 @@ export function CheckoutPage() {
 
           
           {/* Телефон для доставки */}
-          <div className="bg-surface rounded-2xl shadow-card p-6">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
             <h2 className="font-display font-bold text-[18px] text-ink mb-4">3. Контакт для доставки</h2>
             <p className="text-[12px] text-ink-mute mb-3">Обязательно для связи с курьером или установщиком</p>
             <input 
@@ -351,7 +351,7 @@ export function CheckoutPage() {
           )}
 
           {/* юр. согласия */}
-          <div className="bg-surface rounded-2xl shadow-card p-6 space-y-3">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 space-y-3">
             <h2 className="font-display font-bold text-[18px] text-ink mb-2">4. Согласия</h2>
             <label className="flex items-start gap-3 cursor-pointer select-none">
               <input type="checkbox" checked={agreeTos} onChange={(e) => setAgreeTos(e.target.checked)} className="mt-0.5" />
@@ -376,7 +376,7 @@ export function CheckoutPage() {
         </div>
 
         {/* итог */}
-        <aside className="bg-surface rounded-2xl shadow-card p-6 sticky top-24">
+        <aside className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 sticky top-24">
           <h2 className="font-display font-bold text-[18px] text-ink mb-4">Ваш заказ</h2>
           <div className="space-y-2.5 text-[14px]">
             {rows.map((r) => (

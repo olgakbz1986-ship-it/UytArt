@@ -360,7 +360,7 @@ export function CookieBanner() {
   return (
     <div role="dialog" aria-modal="false" aria-label="Уведомление об использовании cookie"
       className="fixed z-[150] left-3 right-3 bottom-3 md:left-auto md:right-5 md:bottom-5 md:w-[420px] pop-in">
-      <div className="bg-surface border border-line rounded-2xl shadow-lift p-4 sm:p-5">
+      <div className="qf-glow-hover bg-surface border border-line rounded-2xl shadow-lift p-4 sm:p-5">
         <p className="text-[13.5px] font-display font-bold text-ink mb-1.5">Мы используем файлы cookie</p>
         <p className="text-[12.5px] leading-snug text-ink-soft mb-3">
           Сайту нужны строго необходимые файлы cookie для работы. Дополнительные категории включаются только с вашего согласия.

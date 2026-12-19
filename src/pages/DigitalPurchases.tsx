@@ -114,7 +114,7 @@ export function DigitalPurchasesPage() {
       <h1 className="font-display font-bold text-[28px] text-ink mb-6">Мои цифровые покупки</h1>
 
       {orders.length === 0 ? (
-        <div className="bg-surface border border-dashed border-line rounded-2xl p-10 text-center">
+        <div className="qf-glow-hover bg-surface border border-dashed border-line rounded-2xl p-10 text-center">
           <p className="text-[40px] mb-2">🛒</p>
           <p className="font-display font-bold text-[18px] text-ink mb-1">Пока нет покупок</p>
           <p className="text-[13px] text-ink-soft mb-5">Перейдите в каталог цифровых товаров, чтобы найти что-то интересное.</p>
@@ -123,7 +123,7 @@ export function DigitalPurchasesPage() {
       ) : (
         <div className="space-y-3">
           {orders.map((order) => (
-            <div key={order.id} className="bg-surface border border-line-soft rounded-2xl shadow-card p-4 flex gap-4 flex-wrap sm:flex-nowrap items-start">
+            <div key={order.id} className="qf-glow-hover bg-surface border border-line-soft rounded-2xl shadow-card p-4 flex gap-4 flex-wrap sm:flex-nowrap items-start">
               <div className="w-20 h-20 shrink-0 rounded-xl overflow-hidden bg-line-soft flex items-center justify-center text-[26px]">
                 {order.product?.previewUrl ? (
                   <img src={order.product.previewUrl} alt="" className="w-full h-full object-cover" />

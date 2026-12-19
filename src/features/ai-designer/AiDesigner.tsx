@@ -149,7 +149,7 @@ function IdleScreen() {
 
       <div className="grid md:grid-cols-2 gap-4 mb-10">
         <button onClick={() => start("interior")}
-          className="text-left bg-surface border border-line rounded-[16px] p-6 hover:border-accent transition-colors cursor-pointer group">
+          className="qf-glow qf-glow--slow text-left bg-surface border border-line rounded-[16px] p-6 hover:border-accent transition-colors cursor-pointer group">
           <div className="w-11 h-11 rounded-xl bg-honey flex items-center justify-center mb-4"><HomeIcon size={20} className="text-ink" /></div>
           <h2 className="font-display font-bold text-[20px] text-ink mb-1.5">Обнови интерьер</h2>
           <p className="text-[13.5px] text-ink-soft leading-relaxed">
@@ -160,7 +160,7 @@ function IdleScreen() {
           </span>
         </button>
         <button onClick={() => start("fashion")}
-          className="text-left bg-surface border border-line rounded-[16px] p-6 hover:border-accent transition-colors cursor-pointer group">
+          className="qf-glow qf-glow--slow text-left bg-surface border border-line rounded-[16px] p-6 hover:border-accent transition-colors cursor-pointer group">
           <div className="w-11 h-11 rounded-xl bg-pale flex items-center justify-center mb-4"><Shirt size={20} className="text-ink" /></div>
           <h2 className="font-display font-bold text-[20px] text-ink mb-1.5">Собери образ</h2>
           <p className="text-[13.5px] text-ink-soft leading-relaxed">

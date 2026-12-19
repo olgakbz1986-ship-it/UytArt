@@ -246,7 +246,7 @@ export function CatalogPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-8">
           {GROUPS.map((g, i) => (
             <Link key={g.id} to={`/catalog?group=${g.id}`}
-              className="group relative rounded-2xl overflow-hidden shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 block bg-surface fade-up"
+              className="qf-glow-hover qf-glow-hover--inner group relative rounded-2xl overflow-hidden shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 block bg-surface fade-up"
               style={{ animationDelay: `${(i % 8) * 50}ms` }}>
               <div className="aspect-[4/3]">
                 <GroupImg src={GROUP_IMG[g.id]} emoji={g.emoji} alt={g.name} pos={i} />
@@ -263,7 +263,7 @@ export function CatalogPage() {
       {/* второй уровень — категории группы */}
       {!q && group !== "all" && (
         <>
-          <div className="bg-surface rounded-2xl shadow-card p-3 mb-6">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-3 mb-6">
             <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute px-2 pb-2">Категории</p>
             {/* Сервисные ленты: магазины и мастера, отфильтрованные по текущей группе */}
             <button onClick={() => (window.location.hash = `#/catalog?group=${group}`)}
@@ -297,7 +297,7 @@ export function CatalogPage() {
 
       {/* третий уровень — подкатегории */}
       {!q && cat !== "all" && activeCat && (
-        <div className="bg-surface rounded-2xl shadow-card p-3 mb-6">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-3 mb-6">
           <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute px-2 pb-2">Подкатегории</p>
           <button onClick={() => (window.location.hash = `#/catalog?cat=${cat}`)}
             className={`w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-[13px] font-semibold cursor-pointer transition-colors text-left ${sub === "all" ? "bg-accent text-ink" : "text-ink-soft hover:bg-cream"}`}>
@@ -397,7 +397,7 @@ export function CatalogPage() {
         items.length ? (
           <ProductGrid items={items} />
         ) : (
-          <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
             <p className="text-[44px] mb-3">🔍</p>
             <p className="font-display font-bold text-[20px] text-ink mb-2">Ничего не нашлось</p>
             <p className="text-[14px] text-ink-soft">Попробуйте другой запрос или сбросьте фильтры.</p>
@@ -619,7 +619,7 @@ export function ProductPage() {
           <div className="md:hidden h-[132px]" aria-hidden="true" />
 
           {/* продавец — обязателен по ст. 12 ЗоЗПП */}
-          <div className="mt-7 bg-surface rounded-2xl shadow-card p-5">
+          <div className="qf-glow-hover mt-7 bg-surface rounded-2xl shadow-card p-5">
             <div className="flex items-center gap-3.5 pb-4">
               {(p as any).avatar ? (
                 <img src={(p as any).avatar} className="w-12 h-12 rounded-[14px] object-cover" />
@@ -703,7 +703,7 @@ export function ProductPage() {
         <div className="py-7 max-w-3xl">
           {tab === "desc" && <p className="text-[15px] leading-[1.75] text-ink-soft">{p.description}</p>}
           {tab === "specs" && (
-            <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
+            <div className="qf-glow-hover qf-glow-hover--inner bg-surface rounded-2xl shadow-card overflow-hidden">
               {(sellerItem ? [["Материалы", sellerItem.materials?.join(", ") || "—"], ["Производитель", sellerItem.manufacturer || "—"], ["Размеры", p.size], ["Теги", sellerItem.tags?.map((t) => "#" + t).join(" ") || "—"], ["Категория", cat?.name || ""], ["Артикул", p.sku], ["Добавлен", fmtDate(p.createdAt)] as [string, string]] : [["Материал", p.material], ["Стиль", p.style], ["Цвет", p.color], ["Размер", p.size], ["Категория", cat?.name || ""], ["Артикул", p.sku], ["Тип", custom ? "На заказ (custom-made)" : "Готовый (ready-made)"], ["Добавлен", fmtDate(p.createdAt)] as [string, string]]).map(([k, v], i) => (
                 <div key={k} className={`flex justify-between gap-4 px-5 py-3 text-[14px] ${i % 2 ? "bg-cream/50" : ""}`}>
                   <span className="text-ink-soft">{k}</span><span className="font-semibold text-ink text-right">{v}</span>

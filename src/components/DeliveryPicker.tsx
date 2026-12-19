@@ -113,7 +113,7 @@ export function DeliveryPicker({ value, onChange, city, address }: Props) {
       : "Выберите " + (value.method === "post" ? "отделение почты" : "пункт выдачи");
 
   return (
-    <div className="bg-surface rounded-2xl shadow-card p-6">
+    <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
       <style>{".qf-pvz-scroll::-webkit-scrollbar{width:8px}.qf-pvz-scroll::-webkit-scrollbar-track{background:var(--color-cream)}.qf-pvz-scroll::-webkit-scrollbar-thumb{background:var(--color-dark);border-radius:4px}.qf-pvz-scroll::-webkit-scrollbar-thumb:hover{background:var(--color-accent-deep)}"}</style>
 
       <div className="flex items-start justify-between gap-3 mb-4">

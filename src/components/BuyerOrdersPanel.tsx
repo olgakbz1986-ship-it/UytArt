@@ -33,7 +33,7 @@ export function BuyerOrdersPanel({ orders }: { orders: Order[] }) {
       <h2 className="font-display font-bold text-xl text-ink">Мои заказы</h2>
       <p className="text-sm text-ink-soft">Покупки этого аккаунта в других магазинах и мастерских. Продавец — тоже покупатель: здесь видны те же заказы, что и в кабинете покупателя.</p>
       {buyerOrders.length === 0 && (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">📦</p>
           <p className="font-display font-bold text-[19px] text-ink mb-2">Покупок пока нет</p>
           <p className="text-[13px] text-ink-soft mb-4">Здесь появятся ваши заказы в других магазинах — с отслеживанием, чатом с мастером и отзывами.</p>
@@ -41,7 +41,7 @@ export function BuyerOrdersPanel({ orders }: { orders: Order[] }) {
         </div>
       )}
       {buyerOrders.map((o) => (
-        <div key={o.id} className="bg-surface rounded-2xl shadow-card p-5">
+        <div key={o.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
             <div>
               <p className="font-bold text-[15px] text-ink">Заказ {o.number}</p>

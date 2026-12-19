@@ -95,7 +95,7 @@ export default function HomePage() {
           </div>
         </Reveal>
           {featured.length === 0 ? (
-            <div className="bg-surface rounded-2xl shadow-card p-12 text-center">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-12 text-center">
               <p className="text-[40px] mb-3">🏺</p>
               <p className="font-display font-bold text-[18px] text-ink mb-2">Здесь появятся первые хиты</p>
               <p className="text-[13.5px] text-ink-soft max-w-md mx-auto">Мастерские только присоединяются к Quantiform. Как только мастера выставят товары — лучшие из них будут на этой странице.</p>
@@ -129,7 +129,7 @@ export default function HomePage() {
       {/* Пустое состояние ленты подписок */}
       {!subsLoading && subscriptionsFeed.length === 0 && (
         <section className="max-w-[720px] mx-auto px-4 sm:px-6 py-16 border-t border-line-soft">
-          <div className="bg-surface rounded-2xl shadow-card p-12 text-center">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-12 text-center">
             <Bell size={48} className="mx-auto text-ink-mute mb-4" />
             <h3 className="font-display font-bold text-[18px] text-ink mb-2">Нет новинок от подписок</h3>
             <p className="text-[13.5px] text-ink-soft max-w-md mx-auto mb-6">Подпишитесь на интересные магазины и мастеров, чтобы видеть их новинки здесь.</p>

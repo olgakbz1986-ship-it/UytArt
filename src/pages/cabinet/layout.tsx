@@ -76,7 +76,7 @@ export function SkeletonRows({ n = 5, h = 56 }: { n?: number; h?: number }) {
 }
 export function EmptyState({ icon, title, why, action }: { icon?: ReactNode; title: string; why: string; action?: ReactNode }) {
   return (
-    <div className="text-center py-12 px-6 rounded-2xl border border-dashed border-line bg-surface/50">
+    <div className="qf-glow-hover text-center py-12 px-6 rounded-2xl border border-dashed border-line bg-surface/50">
       <span className="inline-flex w-12 h-12 rounded-full bg-line-soft text-ink-mute items-center justify-center mb-3">{icon || <Inbox size={22} />}</span>
       <h4 className="font-display font-bold text-[17px] text-ink mb-1">{title}</h4>
       <p className="text-[13px] text-ink-soft max-w-md mx-auto mb-4">{why}</p>
@@ -98,7 +98,7 @@ export function LoadingBlock({ rows = 4 }: { rows?: number }) { return <Skeleton
 /* ── панель / карточка ──────────────────────────────────── */
 export function Panel({ title, sub, right, children, className }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("bg-surface rounded-2xl shadow-card border border-line/60 p-5", className)}>
+    <section className={cn("qf-glow-hover bg-surface rounded-2xl shadow-card border border-line/60 p-5", className)}>
       {(title || right) && (
         <header className="flex items-start justify-between gap-3 mb-4">
           <div>

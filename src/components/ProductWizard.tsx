@@ -591,7 +591,7 @@ export function ProductWizard({ open, onClose, editId, initialData }: { open: bo
       {/* §2.1/§2.4/§2.5: платная стена с переходом на следующий тариф */}
       {limitWall && (
         <div className="absolute inset-0 z-20 bg-dark/40 rounded-2xl flex items-center justify-center p-6">
-          <div className="bg-surface rounded-2xl shadow-card max-w-sm w-full p-6 text-center fade-up">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card max-w-sm w-full p-6 text-center fade-up">
             <p className="text-[34px] mb-2">🔒</p>
             <h4 className="font-display font-bold text-[18px] text-ink mb-1">{limitWall.title}</h4>
             {limitWall.limit >= 0 && (

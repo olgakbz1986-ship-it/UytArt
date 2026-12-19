@@ -28,7 +28,7 @@ export function BuyerConceptsPanel() {
   return (
     <div className="fade-up">
       {concepts.length === 0 ? (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🎨</p>
           <p className="font-display font-bold text-[19px] text-ink mb-2">Концептов пока нет</p>
           <Link to="/ai-assistant" className="text-[14px] font-bold text-accent-deep hover:text-accent transition-colors">Создать в AI-дизайнере →</Link>
@@ -36,7 +36,7 @@ export function BuyerConceptsPanel() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {concepts.map((c) => (
-            <div key={c.id} className="bg-surface rounded-2xl shadow-card overflow-hidden">
+            <div key={c.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
               {c.image ? (
                 <img src={c.image} alt={c.roomName} className="w-full aspect-[4/3] object-cover" />
               ) : (
@@ -68,7 +68,7 @@ export function BuyerPriceWatchesPanel({ limitLabel }: { limitLabel?: string }) 
   return (
     <div className="fade-up space-y-3">
       {priceWatches.length === 0 ? (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🔔</p>
           <p className="font-display font-bold text-[19px] text-ink mb-2">Список отслеживания пуст</p>
           <p className="text-[13.5px] text-ink-soft max-w-sm mx-auto">Добавляйте товары — мы пришлём push, email и SMS, когда цена снизится.{limitLabel ? ` Лимит тарифа: ${limitLabel}.` : ""}</p>
@@ -77,7 +77,7 @@ export function BuyerPriceWatchesPanel({ limitLabel }: { limitLabel?: string }) 
         priceWatches.map((w) => {
           const p = resolveProduct(market as any[], w.productId);
           return (
-            <div key={w.id} className="bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
+            <div key={w.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
               {p && <Link to={`/product/${(p as any).slug}`} className="w-[72px] h-[60px] rounded-[10px] overflow-hidden shrink-0 group"><ProductImg p={p as any} /></Link>}
               <div className="flex-1 min-w-0">
                 <p className="text-[13.5px] font-semibold text-ink line-clamp-1">{(p as any)?.name || "Товар"}</p>

@@ -126,7 +126,7 @@ export function DigitalTypeCards({ value, onChange }: { value: string; onChange:
                 const sel = value === c.t;
                 return (
                   <button type="button" key={c.t} onClick={() => onChange(c.t)}
-                    className={`text-left rounded-2xl border p-4 min-h-[44px] transition-all cursor-pointer ${sel ? "border-transparent ring-2 shadow-lift" : "border-line-soft bg-surface hover:-translate-y-0.5"}`}
+                    className={`qf-glow-hover text-left rounded-2xl border p-4 min-h-[44px] transition-all cursor-pointer ${sel ? "border-transparent ring-2 shadow-lift" : "border-line-soft bg-surface hover:-translate-y-0.5"}`}
                     style={sel ? { ["--tw-ring-color" as string]: "var(--color-accent)", background: "var(--color-dark)", color: "var(--color-cream)" } : undefined}>
                     <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full mb-2 ${meta.accentClass}`}>{meta.icon} {meta.label}</span>
                     <p className="font-display font-bold text-[15px] mb-1">{c.title}</p>
@@ -874,7 +874,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     <div className="fixed inset-0 z-[200] bg-black/50 flex items-end sm:items-center justify-center sm:p-4"
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={(e) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 60) swipe(dx < 0 ? 1 : -1); }}>
-      <div className="bg-surface w-full h-[100dvh] sm:h-auto sm:max-h-[88vh] sm:rounded-2xl shadow-lift flex flex-col overflow-hidden">
+      <div className="qf-glow-hover bg-surface w-full h-[100dvh] sm:h-auto sm:max-h-[88vh] sm:rounded-2xl shadow-lift flex flex-col overflow-hidden">
         {/* шапка с прогрессом */}
         <div className="px-4 sm:px-7 pt-4 pb-3 border-b border-line-soft shrink-0">
           <div className="flex items-center justify-between gap-3 mb-2">
@@ -1126,7 +1126,7 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
 
   return (
     <aside className="hidden lg:block w-[280px] shrink-0">
-      <div className="sticky top-4 bg-surface rounded-2xl shadow-card border border-line-soft p-4">
+      <div className="qf-glow-hover sticky top-4 bg-surface rounded-2xl shadow-card border border-line-soft p-4">
         <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">Заполненность</p>
         <div className="mb-3">
           <div className="flex items-center justify-between text-[12px] mb-1">
@@ -1241,7 +1241,7 @@ export function DigitalAnalyticsModal({ productId, onClose }: { productId: strin
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
-      <div className="bg-surface rounded-t-2xl sm:rounded-2xl shadow-lift w-full sm:max-w-[600px] max-h-[90dvh] overflow-y-auto p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
+      <div className="qf-glow-hover bg-surface rounded-t-2xl sm:rounded-2xl shadow-lift w-full sm:max-w-[600px] max-h-[90dvh] overflow-y-auto p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-4">
           <h3 className="font-display font-bold text-[18px] text-ink break-words">Аналитика: {product.title}</h3>
           <button type="button" aria-label="Закрыть" onClick={onClose} className="w-11 h-11 sm:w-8 sm:h-8 shrink-0 rounded-full bg-line-soft text-ink-mute hover:bg-error hover:text-white cursor-pointer">✕</button>

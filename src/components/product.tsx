@@ -46,7 +46,7 @@ export function ProductCard({ p, index = 0 }: { p: Product; index?: number }) {
     return (
       <Link
         to={toDigital}
-        className="group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 overflow-hidden flex flex-col fade-up"
+        className="qf-glow-hover qf-glow-hover--soft qf-glow-hover--inner group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 overflow-hidden flex flex-col fade-up"
         style={{ animationDelay: `${(index % 12) * 45}ms` }}
       >
         <div className="relative aspect-[4/3.4]">
@@ -109,7 +109,7 @@ export function ProductCard({ p, index = 0 }: { p: Product; index?: number }) {
   return (
     <Link
       to={`/product/${p.slug}`}
-      className="group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 overflow-hidden flex flex-col fade-up"
+      className="qf-glow-hover qf-glow-hover--soft qf-glow-hover--inner group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 overflow-hidden flex flex-col fade-up"
       style={{ animationDelay: `${(index % 12) * 45}ms` }}
     >
       <div className="relative aspect-[4/3.4]">

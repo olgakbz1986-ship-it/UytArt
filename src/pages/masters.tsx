@@ -174,7 +174,7 @@ export function MastersPage() {
       </div>
 
       {totalMasters === 0 && (
-        <div className="bg-surface rounded-2xl shadow-card p-10 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center">
           <p className="text-[14px] font-bold text-ink mb-1">Первые мастерские проходят верификацию</p>
           <p className="text-[13px] text-ink-soft">Здесь появятся только мастера с подтверждёнными документами.</p>
           <Link to={reg.status === "active" ? "/seller/dashboard" : "/seller/register"} className="inline-flex h-[44px] px-6 mt-4 items-center rounded-[10px] bg-accent text-ink font-semibold hover:bg-accent-deep hover:text-cream transition-colors">{reg.status === "active" ? (reg.isMaster ? "Редактировать профиль мастера" : "Активировать профиль мастера") : "Стать мастером"}</Link>
@@ -183,7 +183,7 @@ export function MastersPage() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {list.map((v, i) => (
           <Link key={v.id} to={`/shop/${v.slug}`}
-            className="group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 p-6 block fade-up"
+            className="qf-glow-hover group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 p-6 block fade-up"
             style={{ animationDelay: `${(i % 9) * 50}ms` }}>
             <div className="flex items-start justify-between mb-4">
               {v.avatar ? (
@@ -216,7 +216,7 @@ export function MastersPage() {
       </div>
 
       {totalMasters > 0 && list.length === 0 && (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🔍</p>
           <p className="font-display font-bold text-[20px] text-ink mb-2">Мастера не найдены</p>
           <p className="text-[14px] text-ink-soft">Попробуйте изменить запрос или город.</p>
@@ -316,7 +316,7 @@ export function ShopsPage() {
       </div>
 
       {totalShops === 0 && (
-        <div className="bg-surface rounded-2xl shadow-card p-10 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center">
           <p className="text-[44px] mb-3">🏪</p>
           <p className="text-[14px] font-bold text-ink mb-1">Первые магазины подключаются</p>
           <p className="text-[13px] text-ink-soft">Здесь появятся только магазины с подтверждёнными документами.</p>
@@ -326,7 +326,7 @@ export function ShopsPage() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {list.map((v, i) => (
           <Link key={v.id} to={`/shop/${v.slug}`}
-            className="group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 p-6 block fade-up"
+            className="qf-glow-hover group bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1.5 transition-all duration-300 p-6 block fade-up"
             style={{ animationDelay: `${(i % 9) * 50}ms` }}>
             <div className="flex items-start justify-between mb-4">
               {v.avatar ? (
@@ -358,7 +358,7 @@ export function ShopsPage() {
       </div>
 
       {totalShops > 0 && list.length === 0 && (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🔍</p>
           <p className="font-display font-bold text-[20px] text-ink mb-2">Магазины не найдены</p>
           <p className="text-[14px] text-ink-soft">Попробуйте изменить запрос или город.</p>
@@ -534,7 +534,7 @@ export function ShopPage() {
           <div className="grid md:grid-cols-2 gap-4">
             {/* Серверные отзывы по завершённым сделкам (антинакрутка на POST) */}
             {serverReviews.map((r: any) => (
-              <div key={r.id} className="bg-surface rounded-2xl shadow-card p-5">
+              <div key={r.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
                 <div className="flex items-center gap-2 mb-2">
                   <Rating value={r.rating} />
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-soft text-[#4d7327] text-[10.5px] font-bold"><ShieldCheck size={11} /> Проверенная сделка</span>
@@ -544,7 +544,7 @@ export function ShopPage() {
               </div>
             ))}
             {shopReviews.map((r) => (
-              <div key={r.id} className="bg-surface rounded-2xl shadow-card p-5">
+              <div key={r.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
                 <div className="flex items-center gap-2 mb-2">
                   <Rating value={r.rating} />
                   <span className="text-[12.5px] font-bold text-ink">{r.userName}</span>

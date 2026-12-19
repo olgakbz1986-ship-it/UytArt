@@ -48,7 +48,7 @@ function minPlanLabel(feature: keyof typeof FEATURE_MIN_PLAN): string {
 
 function LockedStub({ feature }: { feature: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-surface p-6 flex items-center gap-4">
+    <div className="qf-glow-hover rounded-2xl border border-dashed border-line bg-surface p-6 flex items-center gap-4">
       <span className="w-10 h-10 rounded-[10px] bg-line-soft flex items-center justify-center shrink-0"><Lock size={17} className="text-ink-mute" /></span>
       <div className="flex-1">
         <p className="text-[14px] font-bold text-ink">Доступно на тарифе {minPlanLabel(feature as any)}</p>
@@ -61,7 +61,7 @@ function LockedStub({ feature }: { feature: string }) {
 
 function Card({ icon, title, children, tag }: { icon: React.ReactNode; title: string; children: React.ReactNode; tag?: string }) {
   return (
-    <section className="bg-surface rounded-2xl shadow-card border border-line-soft p-6">
+    <section className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft p-6">
       <header className="flex items-center gap-3 mb-4">
         <span className="w-9 h-9 rounded-[10px] bg-dark text-cream flex items-center justify-center">{icon}</span>
         <h3 className="font-display font-bold text-[16px] text-ink flex-1">{title}</h3>
@@ -562,7 +562,7 @@ export function VipBadgeChip() {
 
 function LockedFeatureStub({ label, need }: { label: string; need: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-surface p-5 flex items-center gap-3">
+    <div className="qf-glow-hover rounded-2xl border border-dashed border-line bg-surface p-5 flex items-center gap-3">
       <Lock size={16} className="text-ink-mute" />
       <p className="text-[13px] text-ink-soft flex-1">{label} — доступно на тарифе <strong className="text-ink">{need}</strong>.</p>
       <Link to="/plans" className="text-[13px] font-bold text-ink underline decoration-accent">Апгрейд</Link>

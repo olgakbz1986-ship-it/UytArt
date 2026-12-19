@@ -12,10 +12,10 @@ export function FeedBlock({ limit = 12 }: { limit?: number }) {
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useFeed({ limit });
   const items = (data?.pages || []).flatMap((p) => p.items);
 
-  if (isLoading) return <div className="bg-surface rounded-2xl shadow-card p-8 text-center text-ink-soft">Загружаем ленту новинок…</div>;
+  if (isLoading) return <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center text-ink-soft">Загружаем ленту новинок…</div>;
   if (error) {
     return (
-      <div className="bg-surface rounded-2xl shadow-card p-8 text-center" role="alert">
+      <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center" role="alert">
         <p className="text-ink-soft mb-3">Не удалось загрузить ленту: {(error as Error).message}</p>
         <button onClick={() => refetch()} className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-line font-semibold text-ink hover:border-accent-deep cursor-pointer">
           <RefreshCw size={15} /> Повторить
@@ -25,7 +25,7 @@ export function FeedBlock({ limit = 12 }: { limit?: number }) {
   }
   if (!items.length) {
     return (
-      <div className="bg-surface rounded-2xl shadow-card px-8 py-12 text-center">
+      <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-12 text-center">
         <Sparkles size={40} className="mx-auto text-ink-mute mb-3" />
         <p className="font-display font-bold text-[17px] text-ink mb-1">Новинок пока нет</p>
         <p className="text-[13px] text-ink-soft max-w-sm mx-auto">Подпишитесь на магазины и мастеров — их новые товары появятся здесь первыми.</p>
@@ -41,7 +41,7 @@ export function FeedBlock({ limit = 12 }: { limit?: number }) {
           const img = it.image || (Array.isArray(it.images) ? it.images[0] : undefined);
           return (
             <li key={it.id}>
-              <Link to={href} className="block bg-surface rounded-2xl shadow-card overflow-hidden hover:shadow-lift transition-shadow">
+              <Link to={href} className="qf-glow-hover block bg-surface rounded-2xl shadow-card overflow-hidden hover:shadow-lift transition-shadow">
                 {img ? (
                   <img src={img} alt={it.name || "Товар"} className="w-full aspect-[4/3] object-cover" loading="lazy" />
                 ) : (

@@ -40,7 +40,7 @@ export function FilePreviewModal({ open, onClose, kind, url, urls, rows, items, 
 
   return (
     <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-surface rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div className="qf-glow-hover bg-surface rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
         {/* Шапка */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-line-soft bg-cream/50">
           <div>

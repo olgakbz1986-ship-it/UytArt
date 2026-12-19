@@ -230,7 +230,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
   return (
     <div className="max-w-[860px] mx-auto px-4 sm:px-6 py-12">
       {confirmInfo && (
-        <div className="max-w-[520px] mx-auto bg-surface rounded-2xl shadow-card p-7 mb-8 fade-up text-center">
+        <div className="qf-glow-hover max-w-[520px] mx-auto bg-surface rounded-2xl shadow-card p-7 mb-8 fade-up text-center">
           <CheckCircle2 size={34} className="text-success mx-auto mb-3" />
           <h2 className="font-display font-bold text-[22px] text-ink mb-2">Письмо отправлено</h2>
           <p className="text-[13.5px] text-ink-soft mb-4">Подтвердите email <b>{confirmInfo.email}</b> по ссылке из письма, затем войдите.</p>
@@ -255,7 +255,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
           </div>
 
           {tab === "sms" ? (
-            <div className="bg-surface rounded-2xl shadow-card p-7 space-y-4">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7 space-y-4">
               <Field label="Номер телефона" required>
                 <input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 (___) ___-__-__" inputMode="tel" autoComplete="tel" />
               </Field>
@@ -272,7 +272,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
             </div>
           ) : adminStep === "code" ? (
             /* OTP-шаг служебного входа: нейтральный, без упоминания кабинета */
-            <div className="bg-surface rounded-2xl shadow-card p-7 space-y-4 fade-up">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7 space-y-4 fade-up">
               <Field label="Код подтверждения" required hint={adminHint}>
                 <input className="field tracking-[6px] text-center font-bold text-[20px]" value={adminCode} onChange={(e) => setAdminCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••••" inputMode="numeric" autoComplete="one-time-code" />
               </Field>
@@ -281,7 +281,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
               <button onClick={() => startAdminOtp()} className="block mx-auto text-[12.5px] font-semibold text-ink-mute hover:text-ink cursor-pointer">Не получили код — отправить снова</button>
             </div>
           ) : (
-            <div className="bg-surface rounded-2xl shadow-card p-7 space-y-4">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7 space-y-4">
               <Field label="Email" required>
                 <input className="field" type="email" autoComplete="email" inputMode="email" value={emailForm.email} onChange={(e) => setEmailForm({ ...emailForm, email: e.target.value })} placeholder="anna@mail.ru" />
               </Field>
@@ -358,7 +358,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
               </div>
 
               {reg.stage === 1 && (
-                <div className="bg-surface rounded-2xl shadow-card p-7 space-y-4">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7 space-y-4">
                   <h1 className="font-display font-bold text-[24px] text-ink">Создайте аккаунт</h1>
                   <Field label="Имя" required><input className="field" value={reg.name} onChange={(e) => setReg({ ...reg, name: e.target.value })} placeholder="Анна" /></Field>
                   <Field label="Email" required><input className="field" type="email" autoComplete="email" inputMode="email" value={reg.email} onChange={(e) => setReg({ ...reg, email: e.target.value })} placeholder="anna@mail.ru" /></Field>
@@ -389,7 +389,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
               )}
 
               {reg.stage === 2 && (
-                <div className="bg-surface rounded-2xl shadow-card p-7">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7">
                   <h1 className="font-display font-bold text-[24px] text-ink mb-1.5">Что вам нравится?</h1>
                   <p className="text-[13.5px] text-ink-soft mb-6">AI-дизайнер будет учитывать это в подборках.</p>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -407,7 +407,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
               )}
 
               {reg.stage === 3 && (
-                <div className="bg-surface rounded-2xl shadow-card p-7">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7">
                   <h1 className="font-display font-bold text-[24px] text-ink mb-1.5">Ваш стиль</h1>
                   <p className="text-[13.5px] text-ink-soft mb-6">Выберите хотя бы два направления.</p>
                   <div className="flex flex-wrap gap-2">
@@ -429,7 +429,7 @@ const STYLES8 = ["Сканди", "Лофт", "Джапанди", "Неоклас
               )}
 
               {reg.stage === 4 && (
-                <div className="bg-surface rounded-2xl shadow-card p-7 text-center">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7 text-center">
                   <span className="inline-flex w-16 h-16 rounded-full bg-ai-soft text-ai items-center justify-center mb-5"><Sparkles size={30} /></span>
                   <h1 className="font-display font-bold text-[24px] text-ink mb-2">Персональные рекомендации</h1>
                   <p className="text-[13.5px] text-ink-soft leading-relaxed max-w-sm mx-auto mb-5">

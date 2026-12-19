@@ -68,7 +68,7 @@ export function ConfirmModal({ open, options, onResult }: {
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
-        className="relative bg-surface border border-line rounded-2xl shadow-xl w-full max-w-md p-6 fade-up"
+        className="qf-glow-hover relative bg-surface border border-line rounded-2xl shadow-xl w-full max-w-md p-6 fade-up"
       >
         <h3 id="confirm-modal-title" className="font-display font-bold text-lg text-ink mb-2">{options.title}</h3>
         {options.text && <p className="text-sm text-ink-soft mb-5">{options.text}</p>}

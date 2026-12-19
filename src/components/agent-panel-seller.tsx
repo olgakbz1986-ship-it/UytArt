@@ -124,7 +124,7 @@ export default function AgentPanelSeller() {
   ];
 
   return (
-    <section className="bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden">
+    <section className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden">
       <header className="px-5 py-4 bg-dark text-cream flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="w-9 h-9 rounded-[10px] bg-accent flex items-center justify-center"><Bot size={19} className="text-ink" /></span>
@@ -168,7 +168,7 @@ export default function AgentPanelSeller() {
           <div ref={scrollRef} className="flex-1 overflow-auto px-5 py-4 space-y-3 bg-cream/40">
             {dialog.filter(m => !searchQ || m.text.toLowerCase().includes(searchQ.toLowerCase())).map((m) => (
               <div key={m.id} className={`group flex ${m.from === "user" ? "justify-end" : "justify-start"} items-start gap-1.5`}>
-                {m.from === "agent" && <div className="flex-1 max-w-[78%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-snug bg-surface text-ink border border-line-soft rounded-bl-sm">{m.text}</div>}
+                {m.from === "agent" && <div className="qf-glow-hover flex-1 max-w-[78%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-snug bg-surface text-ink border border-line-soft rounded-bl-sm">{m.text}</div>}
                 {m.from === "user" && (
                   <>
                     <button onClick={() => deleteMessage(m.id)} className="opacity-0 group-hover:opacity-100 mt-1 text-ink-mute hover:text-error cursor-pointer"><Trash2 size={12} /></button>
@@ -179,7 +179,7 @@ export default function AgentPanelSeller() {
             ))}
             {isTyping && (
               <div className="flex justify-start items-start gap-1.5">
-                <div className="px-4 py-3 rounded-2xl bg-surface border border-line-soft rounded-bl-sm flex items-center gap-1">
+                <div className="qf-glow-hover px-4 py-3 rounded-2xl bg-surface border border-line-soft rounded-bl-sm flex items-center gap-1">
                   <span className="w-2 h-2 bg-ink-mute rounded-full animate-bounce" style={{animationDelay: '0ms'}}></span>
                   <span className="w-2 h-2 bg-ink-mute rounded-full animate-bounce" style={{animationDelay: '150ms'}}></span>
                   <span className="w-2 h-2 bg-ink-mute rounded-full animate-bounce" style={{animationDelay: '300ms'}}></span>

@@ -48,7 +48,7 @@ export function BuyerCustomOrdersPanel() {
     <div className="fade-up space-y-3">
       <h3 className="font-display font-bold text-[18px] text-ink">Индивидуальные заказы</h3>
       {orders.length === 0 ? (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🛠️</p>
           <p className="font-display font-bold text-[19px] text-ink mb-2">Индивидуальных заказов нет</p>
           <p className="text-[13.5px] text-ink-soft mb-3">

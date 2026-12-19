@@ -35,7 +35,7 @@ export function BuyerFavoritesPanel() {
   return (
     <div className="fade-up">
       {favProducts.length === 0 ? (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">💛</p>
           <p className="font-display font-bold text-[19px] text-ink mb-2">В избранном пусто</p>
           <p className="text-[13.5px] text-ink-soft">Нажимайте на сердечко в карточке товара.</p>
@@ -43,7 +43,7 @@ export function BuyerFavoritesPanel() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {favProducts.map((p) => (
-            <div key={p.id} className="bg-surface rounded-2xl shadow-card overflow-hidden">
+            <div key={p.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
               <Link to={`/product/${p.slug}`} className="block aspect-[4/3] group"><ProductImg p={p} /></Link>
               <div className="p-4">
                 <p className="text-[13.5px] font-semibold text-ink line-clamp-1">{p.name}</p>
@@ -75,7 +75,7 @@ export function BuyerAddressesPanel() {
     <div className="grid lg:grid-cols-[1fr_360px] gap-6 items-start fade-up">
       <div className="space-y-3">
         {addresses.map((a) => (
-          <div key={a.id} className="bg-surface rounded-2xl shadow-card p-5 flex items-start gap-4">
+          <div key={a.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5 flex items-start gap-4">
             <span className="w-11 h-11 rounded-[10px] bg-ai-soft text-ai flex items-center justify-center shrink-0"><MapPin size={19} /></span>
             <div className="flex-1">
               <p className="font-bold text-[14.5px] text-ink flex items-center gap-2">{a.label} {a.isDefault && <Badge tone="ai">по умолчанию</Badge>}</p>
@@ -86,7 +86,7 @@ export function BuyerAddressesPanel() {
           </div>
         ))}
       </div>
-      <div className="bg-surface rounded-2xl shadow-card p-6">
+      <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
         <h2 className="font-display font-bold text-[18px] text-ink mb-4">Новый адрес</h2>
         <div className="space-y-3.5">
           <Field label="Название"><input className="field" value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} placeholder="Дом / Работа / Дача" autoComplete="off" /></Field>
@@ -110,7 +110,7 @@ export function BuyerBonusPanel() {
   return (
     <div className="space-y-6 fade-up">
       <div className="grid lg:grid-cols-[1fr_360px] gap-6 items-start">
-        <div className="bg-surface rounded-2xl shadow-card p-6">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
           <h2 className="font-display font-bold text-[18px] text-ink mb-4">История начислений</h2>
           <div className="space-y-2.5">
             {bonusHistory.map((b) => (
@@ -150,14 +150,14 @@ export function BuyerComplaintsPanel() {
   return (
     <div className="fade-up space-y-3">
       {complaints.length === 0 ? (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🛡️</p>
           <p className="font-display font-bold text-[19px] text-ink mb-2">Жалоб нет</p>
           <p className="text-[13.5px] text-ink-soft">Если продавец нарушит правила — пожаловаться можно на странице его магазина.</p>
         </div>
       ) : (
         complaints.map((c) => (
-          <div key={c.id} className="bg-surface rounded-2xl shadow-card p-5">
+          <div key={c.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
             <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
               <p className="font-bold text-[14.5px] text-ink flex items-center gap-2"><Flag size={14} className="text-honey" /> Жалоба на «{c.vendorName}»</p>
               <Badge tone={c.status === "resolved" ? "success" : "honey"}>{c.status === "resolved" ? "Решено" : "На рассмотрении"}</Badge>

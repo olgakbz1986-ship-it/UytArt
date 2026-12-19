@@ -202,14 +202,14 @@ export function BuyerSubscriptionsPanel() {
       {isLoading ? (
         <div className="py-8 text-center text-ink-soft" role="status" aria-live="polite">Загрузка подписок...</div>
       ) : error ? (
-        <div className="bg-surface rounded-2xl border border-error/30 p-8 text-center" role="alert">
+        <div className="qf-glow-hover bg-surface rounded-2xl border border-error/30 p-8 text-center" role="alert">
           <p className="text-ink-soft mb-3">Не удалось загрузить подписки: {(error as Error).message}</p>
           <button onClick={() => refetch()} className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-line font-semibold text-ink hover:border-accent-deep cursor-pointer">
             <RefreshCw size={15} /> Повторить
           </button>
         </div>
       ) : list.length === 0 ? (
-        <div className="text-center py-12 rounded-2xl border border-dashed border-line bg-surface/50">
+        <div className="qf-glow-hover text-center py-12 rounded-2xl border border-dashed border-line bg-surface/50">
           <Bell size={48} className="mx-auto text-ink-mute mb-4" aria-hidden="true" />
           <h3 className="font-display font-bold text-lg text-ink mb-2">
             {debounced ? "Ничего не найдено" : "У вас пока нет подписок"}

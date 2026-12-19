@@ -319,13 +319,13 @@ export function MarketPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {visible.length === 0 && (
-          <div className="bg-surface rounded-2xl shadow-card p-10 text-center">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center">
             <p className="text-[14px] font-bold text-ink mb-1">Заказов на бирже пока нет</p>
             <p className="text-[13px] text-ink-soft">Опишите, что нужно изготовить, — мастера увидят заказ и пришлют предложения. Или создайте первый заказ сами.</p>
           </div>
         )}
         {visible.map((o, i) => (
-          <div id={"order-" + o.id} key={o.id} className={`bg-surface rounded-2xl shadow-card overflow-hidden fade-up ${focusId === o.id ? "ring-2 ring-accent" : ""} ${(o as any).agentDraft ? "border-2 border-accent/40" : ""}`} style={{ animationDelay: `${(i % 6) * 60}ms` }}>
+          <div id={"order-" + o.id} key={o.id} className={`qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden fade-up ${focusId === o.id ? "ring-2 ring-accent" : ""} ${(o as any).agentDraft ? "border-2 border-accent/40" : ""}`} style={{ animationDelay: `${(i % 6) * 60}ms` }}>
             <div className="relative h-40 bg-cream/50 border-b border-line-soft flex items-center justify-center overflow-hidden group">
               {o.coverImage ? (
                 <img src={o.coverImage} alt={o.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
@@ -390,7 +390,7 @@ export function MarketPage() {
       </div>
 
       {visible.length === 0 && (
-        <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
           <p className="text-[44px] mb-3">🛠️</p>
           <p className="font-display font-bold text-[20px] text-ink mb-2">Заказов пока нет</p>
           <p className="text-[14px] text-ink-soft">Создайте первый индивидуальный заказ.</p>
@@ -730,7 +730,7 @@ export function PlansPage() {
               const active = buyerPlan === id;
               const isPremium = id === "premium";
               return (
-                <div key={id} className={`rounded-2xl p-6 flex flex-col fade-up ${isPremium ? "bg-dark text-cream shadow-lift" : "bg-surface shadow-card"}`} style={{ animationDelay: `${i * 60}ms` }}>
+                <div key={id} className={`qf-glow-hover rounded-2xl p-6 flex flex-col fade-up ${isPremium ? "bg-dark text-cream shadow-lift" : "bg-surface shadow-card"}`} style={{ animationDelay: `${i * 60}ms` }}>
                   {isPremium && <Badge tone="premium" className="self-start mb-3"><Gem size={11} /> Максимум</Badge>}
                   <h2 className={`font-display font-bold text-[19px] ${isPremium ? "text-cream" : "text-ink"}`}>{BUYER_NAMES[id]}</h2>
                   <p className={`font-display font-extrabold text-[28px] mt-2 ${isPremium ? "text-accent" : "text-ink"}`}>{price(id)}</p>
@@ -791,7 +791,7 @@ export function PlansPage() {
               const active = acc.getPlan(session?.userId || "guest", effectiveSellerType) === plan.id;
               const limits = sellerLimits(effectiveSellerType, plan.id);
               return (
-                <div key={plan.id} className="bg-surface rounded-2xl shadow-card p-6 flex flex-col fade-up" style={{ animationDelay: `${i * 60}ms` }}>
+                <div key={plan.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 flex flex-col fade-up" style={{ animationDelay: `${i * 60}ms` }}>
                   <h2 className="font-display font-bold text-[18px] text-ink">{plan.name}</h2>
                   {/* §3.2/§4: переключатель Месяц/Год −20%, годовая цена через yearPriceOf */}
                   <p className="font-display font-extrabold text-[26px] text-ink mt-2">{plan.price === 0 ? "0 ₽" : period === "year" ? `${yearPriceOf(plan.price)} ₽/год` : `${plan.price} ₽/мес`}</p>
@@ -933,7 +933,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
       {/* ШАГ 1: юрлицо */}
       {s.status === "inactive" && (
-        <div className="bg-surface rounded-2xl shadow-card p-6 fade-up">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 fade-up">
           <h2 className="font-display font-bold text-[19px] text-ink mb-1">Шаг 1 из 4 · Тип продавца и юридический статус</h2>
           <p className="text-[12.5px] text-ink-mute mb-5">От типа продавца и статуса зависят взнос, комиссия и комплект документов.</p>
           {/* Тип продавца: мастер-производитель или магазин — развилка задаёт состав полей шага */}
@@ -1095,7 +1095,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
       {/* ШАГ 2: документы */}
       {s.status === "docs" && info && (
-        <div className="bg-surface rounded-2xl shadow-card p-6 fade-up">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 fade-up">
           <h2 className="font-display font-bold text-[19px] text-ink mb-1">Шаг 2 из 4 · Документы</h2>
           <p className="text-[12.5px] text-ink-mute mb-5">JPG, PNG или PDF до 5 МБ. Каждый файл проходит OCR-проверку читаемости.</p>
           <div className="space-y-3">
@@ -1135,7 +1135,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
       {/* ШАГ 3: модерация */}
       {s.status === "moderation" && (
-        <div className="bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
           <span className="inline-flex w-16 h-16 rounded-full bg-ai-soft text-ai items-center justify-center mb-4"><ShieldCheck size={30} /></span>
           <h2 className="font-display font-bold text-[20px] text-ink mb-2">Шаг 3 из 4 · Документы на модерации</h2>
           <p className="text-[13px] text-ink-soft mb-6">Проверяем подлинность и соответствие данных. Обычно — несколько часов.</p>
@@ -1151,7 +1151,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {s.status === "rejected" && (
-        <div className="bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
           <p className="text-[40px] mb-2">⚠️</p>
           <h2 className="font-display font-bold text-[20px] text-ink mb-2">Модерация отклонена ({s.rejectionCount}/3)</h2>
           <p className="text-[13px] text-ink-soft mb-6">{s.rejectionReason}</p>
@@ -1160,7 +1160,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {s.status === "blocked" && (
-        <div className="bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
           <p className="text-[40px] mb-2">🚫</p>
           <h2 className="font-display font-bold text-[20px] text-ink mb-2">Аккаунт заблокирован</h2>
           <p className="text-[13px] text-ink-soft mb-6">Три отклонения подряд. Напишите в поддержку: {OPERATOR.supportEmail}</p>
@@ -1170,7 +1170,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
 
       {/* ШАГ 4: оплата */}
       {s.status === "payment" && info && (
-        <div className="bg-surface rounded-2xl shadow-card p-6 fade-up">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 fade-up">
           <h2 className="font-display font-bold text-[19px] text-ink mb-1">Шаг 4 из 4 · Оплата взноса</h2>
           <p className="text-[12.5px] text-ink-mute mb-5">Документы подтверждены. Оплатите регистрационный взнос — и витрина откроется.</p>
           <div className="bg-dark text-cream rounded-xl p-5 mb-5 flex items-center justify-between flex-wrap gap-3">
@@ -1201,7 +1201,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
             .find(acc => acc.email === regData?.email && acc.role === 'seller');
 
           return (
-            <div className="bg-surface rounded-2xl shadow-card p-8 text-center fade-up max-w-md mx-auto">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center fade-up max-w-md mx-auto">
               <span className="inline-flex w-16 h-16 rounded-full bg-info-soft text-info items-center justify-center mb-4"><Users size={32} /></span>
               <h2 className="font-display font-bold text-[22px] text-ink mb-2">Продавец уже зарегистрирован</h2>
               <p className="text-[13.5px] text-ink-soft mb-6">
@@ -1242,7 +1242,7 @@ export function SellerRegWizard({ embedded = false }: { embedded?: boolean }) {
         const commission = COMMISSION_MATRIX[legalType!]?.[currentPlanId] ?? COMMISSION_MATRIX[legalType!]?.free ?? 15;
         
         return (
-          <div className="bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-8 text-center fade-up">
             <span className="inline-flex w-16 h-16 rounded-full bg-success-soft text-success items-center justify-center mb-4"><CheckCircle2 size={32} /></span>
             <h2 className="font-display font-bold text-[22px] text-ink mb-2">Витрина открыта!</h2>
             <p className="text-[13.5px] text-ink-soft mb-6">Магазин «{s.shopName}» активен. Комиссия текущего тарифа: <b>{commission}%</b></p>
@@ -1628,7 +1628,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
           { label: "Средний чек", value: fmt(avgCheck), icon: Receipt },
           { label: `К выплате · комиссия ${commissionNow}%`, value: fmt(payout), icon: Banknote },
         ].map((m) => (
-          <div key={m.label} className="group relative overflow-hidden rounded-2xl border border-line/40 bg-surface/60 p-5 backdrop-blur-md shadow-sm hover:bg-surface/80 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+          <div key={m.label} className="qf-glow-hover group relative overflow-hidden rounded-2xl border border-line/40 bg-surface/60 p-5 backdrop-blur-md shadow-sm hover:bg-surface/80 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-light uppercase tracking-[0.1em] text-ink-soft truncate">{m.label}</p>
@@ -1710,7 +1710,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
 
           <div className="space-y-3">
             {plan.massEdit && bulk.length > 0 && (
-              <div className="bg-surface rounded-2xl shadow-card p-4 flex items-center gap-3 flex-wrap fade-up">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-4 flex items-center gap-3 flex-wrap fade-up">
                 <p className="text-[13px] font-semibold text-ink">Выбрано: {bulk.length}</p>
                 <Btn size="sm" onClick={() => { acc.bulkSetPrice(bulk, -10); setBulk([]); }}>−10%</Btn>
                 <Btn size="sm" onClick={() => { acc.bulkSetPrice(bulk, 10); setBulk([]); }}>+10%</Btn>
@@ -1718,14 +1718,14 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
               </div>
             )}
             {myProducts.length === 0 && (
-              <div className="bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-8 py-16 text-center">
                 <p className="text-[44px] mb-3">📦</p>
                 <p className="font-display font-bold text-[19px] text-ink mb-2">Товаров пока нет</p>
                 <p className="text-[14px] text-ink-soft">Добавьте первый товар в форме слева.</p>
               </div>
             )}
             {myProducts.map((p) => (
-              <div key={p.id} className="bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
+              <div key={p.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
                 {plan.massEdit && (
                   <input type="checkbox" checked={bulk.includes(p.id)} aria-label={`Выбрать ${p.name}`}
                     onChange={() => setBulk((sel) => (sel.includes(p.id) ? sel.filter((x) => x !== p.id) : [...sel, p.id]))} />
@@ -1789,7 +1789,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                   {digitalProducts.map((p) => {
                     const meta = DIGITAL_TYPE_META[p.type as DigitalProductType];
                     return (
-                      <div key={p.id} className="bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
+                      <div key={p.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-4 flex items-center gap-4">
                         {p.previewUrl && (
                           <span className="relative w-11 h-11 rounded-[8px] overflow-hidden border border-line-soft shrink-0">
                             <img src={p.previewUrl} alt="" className="w-full h-full object-cover" />
@@ -1832,17 +1832,17 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
       {tab === "responses" && (
         <div className="space-y-3 fade-up">
           {myResponses === null && (
-            <div className="bg-surface rounded-2xl shadow-card p-10 text-center text-[13px] text-ink-mute">Загрузка откликов…</div>
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center text-[13px] text-ink-mute">Загрузка откликов…</div>
           )}
           {myResponses !== null && myResponses.length === 0 && (
-            <div className="bg-surface rounded-2xl shadow-card p-10 text-center">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center">
               <p className="text-[40px] mb-2">📨</p>
               <p className="font-bold text-[15px] text-ink">Откликов пока нет</p>
               <p className="text-[12.5px] text-ink-mute mt-1">Откликайтесь на заказы биржевого рынка — здесь появится список ваших предложений со статусами.</p>
             </div>
           )}
           {(myResponses || []).map((r) => (
-            <div key={r.id} className="bg-surface rounded-2xl shadow-card p-5 flex items-center gap-4 flex-wrap">
+            <div key={r.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5 flex items-center gap-4 flex-wrap">
               <div className="flex-1 min-w-[220px]">
                 <p className="font-bold text-[14px] text-ink">{r.order_title}</p>
                 <p className="text-[12px] text-ink-mute mt-0.5 line-clamp-2">{r.comment}</p>
@@ -1888,14 +1888,14 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
       {tab === "orders" && (
         <div className="space-y-3 fade-up">
           {myOrders.length === 0 && (
-            <div className="bg-surface rounded-2xl shadow-card p-10 text-center">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center">
               <p className="text-[40px] mb-2">📦</p>
               <p className="font-bold text-[15px] text-ink">Заказов пока нет</p>
               <p className="text-[12.5px] text-ink-mute mt-1">Здесь появятся заказы покупателей — вы сможете отправлять их и отслеживать статусы.</p>
             </div>
           )}
           {myOrders.map((o) => (
-            <div key={o.id} className="bg-surface rounded-2xl shadow-card p-5">
+            <div key={o.id} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
                   <p className="font-bold text-[15px] text-ink">Заказ {o.number}</p>
@@ -1941,7 +1941,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
       {/* ФИНАНСЫ */}
       {tab === "finance" && (
         <div className="fade-up space-y-4">
-          <div className="bg-surface rounded-2xl shadow-card px-5 py-3 flex items-center justify-between">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card px-5 py-3 flex items-center justify-between">
             <div>
               <p className="font-display font-bold text-[16px] text-ink flex items-center gap-2"><Banknote size={17} className="text-accent-deep" /> Финансы</p>
               <p className="text-[11.5px] text-ink-mute mt-0.5">Эскроу-модель: деньги покупателя под защитой платформы до выдачи СДЭК</p>
@@ -1950,24 +1950,24 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
           </div>
 
           <div className="grid sm:grid-cols-3 gap-3">
-            <div className="bg-surface rounded-2xl shadow-card p-5 border-l-4 border-[#4d7327]">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5 border-l-4 border-[#4d7327]">
               <p className="text-[11.5px] text-ink-mute font-semibold uppercase tracking-wide flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#4d7327]" />Доступно к выводу</p>
               <p className="font-display font-extrabold text-[24px] text-ink mt-1.5">{fmt(available)}</p>
               <p className="text-[11.5px] text-ink-mute mt-1">Заказы, выпущенные по выдаче СДЭК</p>
             </div>
-            <div className="bg-surface rounded-2xl shadow-card p-5 border-l-4 border-accent-deep">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5 border-l-4 border-accent-deep">
               <p className="text-[11.5px] text-ink-mute font-semibold uppercase tracking-wide flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent-deep" />На защите</p>
               <p className="font-display font-extrabold text-[24px] text-ink mt-1.5">{fmt(held)}</p>
               <p className="text-[11.5px] text-ink-mute mt-1">Активные заказы в сейфе платформы</p>
             </div>
-            <div className="bg-surface rounded-2xl shadow-card p-5 border-l-4 border-ai">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5 border-l-4 border-ai">
               <p className="text-[11.5px] text-ink-mute font-semibold uppercase tracking-wide flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-ai" />В пути</p>
               <p className="font-display font-extrabold text-[24px] text-ink mt-1.5">{fmt(inTransit)}</p>
               <p className="text-[11.5px] text-ink-mute mt-1">Заявки на вывод, обработка ЮKassa</p>
             </div>
           </div>
 
-          <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
             <div className="px-6 pt-5 pb-3 flex items-center justify-between">
               <p className="font-display font-bold text-[16px] text-ink flex items-center gap-2"><Package size={17} className="text-accent-deep" /> Заказы в сейфе</p>
               {finance.methods.length > 0 && <span className="text-[11.5px] text-ink-mute">Способов вывода: {finance.methods.length}</span>}
@@ -2013,7 +2013,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
             )}
           </div>
 
-          <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden">
             <div className="px-6 pt-5 pb-3 flex items-center justify-between">
               <p className="font-display font-bold text-[16px] text-ink flex items-center gap-2"><ArrowDownUp size={17} className="text-accent-deep" /> Ledger · движение каждой копейки</p>
               <button onClick={() => setMethodOpen(true)} className="text-[11.5px] font-bold text-accent-deep underline cursor-pointer">Способы вывода</button>
@@ -2109,7 +2109,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
         if (forecast30 > 0) aiTips.push({ icon: "🔮", title: `Прогноз 30 дней ≈ ${fmt(forecast30)}`, text: `Экстраполяция фактической выручки (${activeDays} дн. активности): удержите темп — месяц закроется на этой цифре.` });
         return (
           <div className="fade-up space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-surface rounded-2xl shadow-card px-5 py-3">
+            <div className="qf-glow-hover flex flex-wrap items-center justify-between gap-3 bg-surface rounded-2xl shadow-card px-5 py-3">
               <p className="font-display font-bold text-[16px] text-ink flex items-center gap-2"><BarChart3 size={17} className="text-accent-deep" /> Аналитика продаж</p>
               <div className="flex items-center gap-1 bg-cream rounded-xl p-1">
                 <Calendar size={13} className="text-ink-mute ml-2" />
@@ -2126,7 +2126,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 { label: "Средний чек", value: fmt(avgCheck), cur: avgCheck, prev: prevAvg, icon: Receipt },
                 { label: "Конверсия", value: `${conv}%`, cur: conv, prev: prevConv, icon: TrendingUp },
               ].map((k) => (
-                <div key={k.label} className="bg-surface rounded-2xl shadow-card p-5">
+                <div key={k.label} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-[11.5px] text-ink-mute font-semibold uppercase tracking-wide">{k.label}</p>
                     <k.icon size={14} className="text-accent-deep" />
@@ -2137,7 +2137,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
               ))}
             </div>
 
-            <div className="bg-surface rounded-2xl shadow-card p-6">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
               {lvl === 4 && <CohortPanel />}
             <p className="font-display font-bold text-[16px] text-ink mb-4 flex items-center gap-2"><TrendingUp size={17} className="text-accent-deep" /> Выручка по дням</p>
               {curRevenue === 0 ? (
@@ -2157,7 +2157,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="bg-surface rounded-2xl shadow-card p-6">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
                 <p className="font-display font-bold text-[16px] text-ink mb-4 flex items-center gap-2"><BarChart3 size={17} className="text-accent-deep" /> Воронка продаж</p>
                 {funnel.map(([label, val, pct]) => (
                   <div key={label as string} className="mb-3">
@@ -2167,7 +2167,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 ))}
               </div>
 
-              <div className="bg-surface rounded-2xl shadow-card p-6">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
                 <p className="font-display font-bold text-[16px] text-ink mb-4 flex items-center gap-2"><Package size={17} className="text-accent-deep" /> Топ товаров</p>
                 {topItems.length === 0 ? (
                   <p className="text-[13.5px] text-ink-soft">Продаж пока нет — топ появится после первых заказов.</p>
@@ -2187,7 +2187,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 )}
               </div>
 
-              <div className="bg-surface rounded-2xl shadow-card p-6">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
                 <p className="font-display font-bold text-[16px] text-ink mb-4 flex items-center gap-2"><BarChart3 size={17} className="text-accent-deep" /> Выручка по категориям</p>
                 {catList.length === 0 ? (
                   <p className="text-[13px] text-ink-soft">Категории появятся с первыми продажами.</p>
@@ -2204,7 +2204,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                 )}
               </div>
 
-              <div className="bg-surface rounded-2xl shadow-card p-6 border-2 border-ai/25">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 border-2 border-ai/25">
                 <p className="font-display font-bold text-[16px] text-ink mb-1 flex items-center gap-2"><Sparkles size={17} className="text-ai" /> ИИ-аналитик</p>
                 <p className="text-[11.5px] text-ink-mute mb-4">Персональные рекомендации по вашим данным за выбранный период</p>
                 {!plan.forecasts ? (
@@ -2237,14 +2237,14 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
       {tab === "team" && (
         <div className="fade-up">
           {plan.team === 0 ? (
-            <div className="bg-surface rounded-2xl shadow-card p-10 text-center">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-10 text-center">
               <p className="text-[40px] mb-2">🔒</p>
               <p className="font-bold text-[15px] text-ink">Команда доступна с тарифа «Мастер»</p>
               <p className="text-[12.5px] text-ink-mute mt-1">Приглашайте сотрудников: менеджеров, мастеров, кладовщиков.</p>
             </div>
           ) : (
             <>
-              <div className="bg-surface rounded-2xl shadow-card p-6 mb-4">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6 mb-4">
                 <p className="font-display font-bold text-[16px] text-ink mb-4">Сотрудники · {acc.team.length} из {fmtLimit(plan.team)}</p>
                 {acc.team.length === 0 && <p className="text-[13.5px] text-ink-soft mb-4">Добавьте сотрудников с ролями: менеджер, мастер, кладовщик.</p>}
                 <div className="space-y-2.5">
@@ -2261,7 +2261,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
                   ))}
                 </div>
               </div>
-              <div className="bg-surface rounded-2xl shadow-card p-6">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
                 <p className="font-display font-bold text-[16px] text-ink mb-4">Пригласить сотрудника</p>
                 <div className="grid sm:grid-cols-[1fr_1fr_auto_auto] gap-2.5 items-center">
                   <input className="field" placeholder="Имя" value={teamMember.name} onChange={(e) => setTeamMember({ ...teamMember, name: e.target.value })} />
@@ -2283,7 +2283,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
         
 
             {/* === Блок интеграций с ИИ-моделями === */}
-            <div id="settings-models" className="mt-8 bg-surface-soft rounded-2xl p-6 border border-line-soft">
+            <div id="settings-models" className="qf-glow-hover mt-8 bg-surface-soft rounded-2xl p-6 border border-line-soft">
               <div className="flex items-center gap-2 mb-4">
                 <span className="w-9 h-9 rounded-xl bg-dark text-cream flex items-center justify-center">🔌</span>
                 <h3 className="font-display font-bold text-[18px] text-ink">Интеграции с ИИ-моделями</h3>
@@ -2568,7 +2568,7 @@ const commissionNow = (COMMISSION_BY_LEVEL[lt] || [15, 14, 13, 11])[lvl] ?? s.co
             <p className="text-[13px] text-ink-soft leading-relaxed">API для синхронизации товаров, вебхуки заказов и подключение внешних систем учёта.</p>
           </SettingsSection>
 
-          <div className="bg-surface rounded-2xl shadow-card p-5">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-5">
             <p className="text-[13px] font-semibold text-ink mb-1 flex items-center gap-2"><CreditCard size={16} className="text-accent-deep" /> Тариф: {sellerPlanById(lt, planId)?.name} ({fmt(sellerPlanById(lt, planId)?.price || 0)}/мес)</p>
             <Link to="/plans" className="text-[13px] font-bold text-accent-deep hover:text-accent underline">Управлять подпиской</Link>
           </div>
@@ -2828,7 +2828,7 @@ export function AboutPage() {
             </Reveal>
             {/* мок интерфейса AI-дизайнера */}
             <Reveal delay={100}>
-              <div className="bg-surface rounded-2xl shadow-lift p-5 sm:p-6 border border-line-soft max-w-md lg:ml-auto w-full">
+              <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-5 sm:p-6 border border-line-soft max-w-md lg:ml-auto w-full">
                 <div className="flex items-center gap-2.5 pb-4 border-b border-line-soft">
                   <span className="w-9 h-9 rounded-full bg-ai-soft text-ai flex items-center justify-center"><Sparkles size={17} /></span>
                   <div>
@@ -2917,7 +2917,7 @@ export function AboutPage() {
                   </Link>
                 </div>
                 {/* мок чата AI */}
-                <div className="bg-surface rounded-2xl shadow-lift p-5 max-w-md lg:ml-auto border border-line-soft">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-5 max-w-md lg:ml-auto border border-line-soft">
                   <div className="flex items-center gap-2.5 pb-4 border-b border-line-soft">
                     <span className="w-9 h-9 rounded-full bg-ai-soft text-ai flex items-center justify-center"><Sparkles size={17} /></span>
                     <div>
@@ -2946,7 +2946,7 @@ export function AboutPage() {
             <Reveal>
               <div className="grid lg:grid-cols-2 gap-10 items-center">
                 {/* мок концепций AI-дизайнера */}
-                <div className="bg-surface rounded-2xl shadow-lift p-5 max-w-md border border-line-soft lg:order-1 order-2">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-5 max-w-md border border-line-soft lg:order-1 order-2">
                   <div className="flex items-center justify-between mb-4">
                     <p className="text-[12px] font-bold uppercase tracking-wide text-accent-deep">Концепции от AI-дизайнера</p>
                     <Badge tone="honey">3 варианта</Badge>
@@ -2983,7 +2983,7 @@ export function AboutPage() {
             <Reveal>
               <div className="grid lg:grid-cols-2 gap-10 items-center">
                 {/* мок заказа */}
-                <div className="bg-surface rounded-2xl shadow-lift p-5 max-w-md border border-dashed border-accent/60 lg:order-1 order-2">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-5 max-w-md border border-dashed border-accent/60 lg:order-1 order-2">
                   <div className="flex items-center justify-between mb-4">
                     <p className="text-[12px] font-bold uppercase tracking-wide text-accent-deep">Индивидуальный заказ</p>
                     <Badge tone="honey">3 отклика</Badge>
@@ -3031,7 +3031,7 @@ export function AboutPage() {
                     Смотреть каталог <ArrowRight size={16} />
                   </Link>
                 </div>
-                <div className="bg-surface rounded-2xl shadow-lift p-6 max-w-md lg:ml-auto border border-line-soft">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-6 max-w-md lg:ml-auto border border-line-soft">
                   <p className="text-[12px] font-bold uppercase tracking-wide text-ink-mute mb-4">Что вы найдёте</p>
                   <div className="flex flex-wrap gap-2">
                     {aboutCategories.map(([e, l]) => (
@@ -3048,7 +3048,7 @@ export function AboutPage() {
             {/* 4. Кураторский отбор */}
             <Reveal>
               <div className="grid lg:grid-cols-2 gap-10 items-center">
-                <div className="bg-surface rounded-2xl shadow-lift p-6 max-w-md border border-line-soft lg:order-1 order-2">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-6 max-w-md border border-line-soft lg:order-1 order-2">
                   <p className="text-[12px] font-bold uppercase tracking-wide text-ink-mute mb-4">Каждый продавец проходит</p>
                   <div className="space-y-3">
                     {["Верификацию документов (ИНН, ОГРН, выписки)", "Ручную и автоматическую премодерацию товаров", "Проверку: реальный мастер, а не перекупщик"].map((t) => (
@@ -3084,7 +3084,7 @@ export function AboutPage() {
                   </p>
                 </div>
                 {/* мок безопасной сделки */}
-                <div className="bg-surface rounded-2xl shadow-lift p-6 max-w-md lg:ml-auto border border-line-soft">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-6 max-w-md lg:ml-auto border border-line-soft">
                   <p className="text-[12px] font-bold uppercase tracking-wide text-ink-mute mb-5">Как работает безопасная сделка</p>
                   <div className="flex items-center justify-between">
                     {[["Покупатель", "🧑"], ["Транзитный счёт", "🔒"], ["Продавец", "🧑‍🎨"]].map(([l, e], i) => (
@@ -3106,7 +3106,7 @@ export function AboutPage() {
             <Reveal>
               <div className="grid lg:grid-cols-2 gap-10 items-center">
                 {/* мок премиум-возможностей */}
-                <div className="bg-surface rounded-2xl shadow-lift p-6 max-w-md border border-line-soft lg:order-1 order-2">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-lift p-6 max-w-md border border-line-soft lg:order-1 order-2">
                   <p className="text-[12px] font-bold uppercase tracking-wide text-ink-mute mb-4">Премиум-возможности</p>
                   <div className="space-y-3">
                     {[["🛍️", "Дропы −20% каждую неделю"], ["⏱️", "Куратор отвечает за 30 минут"], ["📈", "Авто-отчёт агента еженедельно"], ["🏷️", "White-label со своим доменом"]].map(([e, t]) => (
@@ -3178,7 +3178,7 @@ export function AboutPage() {
           </Reveal>
           <div className="grid md:grid-cols-2 gap-5 mt-12">
             <Reveal>
-              <div className="bg-surface rounded-2xl border border-line-soft p-6 sm:p-7 h-full">
+              <div className="qf-glow-hover bg-surface rounded-2xl border border-line-soft p-6 sm:p-7 h-full">
                 <div className="flex items-center gap-3 mb-5">
                   <span className="w-11 h-11 rounded-xl bg-cream border border-line-soft flex items-center justify-center text-ink-mute"><Clock size={21} /></span>
                   <h3 className="font-display font-bold text-[20px] text-ink">Традиционный дизайн</h3>
@@ -3342,7 +3342,7 @@ function AudienceBand({ icon: Icon, tone, title, text, link }: {
     premium: { bar: "bg-premium", chip: "bg-premium-soft text-[#a67c4e]" },
   }[tone];
   return (
-    <div className="bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden flex flex-col md:flex-row hover:shadow-lift transition-shadow duration-300">
+    <div className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden flex flex-col md:flex-row hover:shadow-lift transition-shadow duration-300">
       <div className={`w-full md:w-1.5 ${toneMap.bar} shrink-0`} />
       <div className="p-6 sm:p-7 flex-1">
         <div className="flex items-center gap-3.5 mb-3">
@@ -3367,7 +3367,7 @@ function JoinCard({ tone, emoji, role, text, link }: {
     premium: "bg-premium text-ink hover:bg-accent",
   }[tone];
   return (
-    <div className="bg-surface rounded-2xl shadow-card border border-line-soft p-7 flex flex-col h-full hover:shadow-lift hover:-translate-y-1 transition-all duration-300">
+    <div className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft p-7 flex flex-col h-full hover:shadow-lift hover:-translate-y-1 transition-all duration-300">
       <span className="text-[34px] mb-4">{emoji}</span>
       <p className="font-display font-bold text-[16px] text-ink mb-3">{role}</p>
       <p className="text-[13.5px] leading-relaxed text-ink-soft flex-1">{text}</p>
@@ -3403,7 +3403,7 @@ export function LegalIndexPage() {
 
       {/* Правовой статус платформы */}
       <Reveal>
-        <section className="bg-surface rounded-2xl shadow-card border border-line-soft p-7 mb-6">
+        <section className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft p-7 mb-6">
           <div className="flex items-center gap-2 mb-3">
             <ShieldCheck size={18} className="text-accent-deep" />
             <p className="font-display font-bold text-[17px] text-ink">Правовой статус платформы</p>
@@ -3418,7 +3418,7 @@ export function LegalIndexPage() {
 
       {/* Согласия и их версии */}
       <Reveal delay={80}>
-        <section className="bg-surface rounded-2xl shadow-card border border-line-soft p-7 mb-6">
+        <section className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft p-7 mb-6">
           <div className="flex items-center gap-2 mb-3">
             <FileText size={18} className="text-accent-deep" />
             <p className="font-display font-bold text-[17px] text-ink">Согласия и их версии</p>
@@ -3441,7 +3441,7 @@ export function LegalIndexPage() {
 
       {/* Запрещённые и ограниченные к обороту товары */}
       <Reveal delay={160}>
-        <section className="bg-surface rounded-2xl shadow-card border border-line-soft p-7 mb-10">
+        <section className="qf-glow-hover bg-surface rounded-2xl shadow-card border border-line-soft p-7 mb-10">
           <div className="flex items-center gap-2 mb-3">
             <AlertTriangle size={18} className="text-accent-deep" />
             <p className="font-display font-bold text-[17px] text-ink">Запрещённые и ограниченные к обороту товары</p>
@@ -3464,7 +3464,7 @@ export function LegalIndexPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {activeDocs.map((d, i) => (
           <Reveal key={d.doc_type} delay={Math.min(i * 60, 300)}>
-            <div className="bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1 transition-all duration-300 p-6 flex flex-col h-full">
+            <div className="qf-glow-hover bg-surface rounded-2xl shadow-card hover:shadow-lift hover:-translate-y-1 transition-all duration-300 p-6 flex flex-col h-full">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <p className="font-display font-bold text-[16px] text-ink leading-snug">{d.title}</p>
                 <Badge tone="honey" className="shrink-0">v{d.version}</Badge>
@@ -3499,7 +3499,7 @@ export function LegalIndexPage() {
 
       {/* Архив редакций */}
       {archivedDocs.length > 0 && (
-        <div className="mt-10 bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden">
+        <div className="qf-glow-hover mt-10 bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden">
           <button type="button" onClick={() => setArchiveOpen((o) => !o)}
             className="w-full flex items-center justify-between gap-2 p-5 text-left cursor-pointer hover:bg-cream transition-colors">
             <span className="font-display font-bold text-[15px] text-ink">Архив редакций</span>
@@ -3546,7 +3546,7 @@ export function LegalPage() {
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-10">
       <div className="grid md:grid-cols-[240px_1fr] gap-8 items-start">
-        <nav className="bg-surface rounded-2xl shadow-card p-4 md:sticky md:top-24">
+        <nav className="qf-glow-hover bg-surface rounded-2xl shadow-card p-4 md:sticky md:top-24">
           <p className="text-[11px] font-bold uppercase tracking-widest text-ink-mute px-2 pb-2">Документы</p>
           {LEGAL_DOCUMENTS.map((d) => (
             <Link key={d.doc_type} to={`/legal/${d.doc_type}`}
@@ -3556,7 +3556,7 @@ export function LegalPage() {
           ))}
         </nav>
         {doc ? (
-          <div className="bg-surface rounded-2xl shadow-card p-7 sm:p-9">
+          <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-7 sm:p-9">
             <div className="flex items-center gap-3 flex-wrap mb-2">
               <h1 className="font-display font-bold text-[clamp(22px,3vw,30px)] text-ink">{doc.title}</h1>
               <Badge tone="ai">v{doc.version}</Badge>
@@ -3641,7 +3641,7 @@ export function ContactsPage() {
 
       <div className="grid sm:grid-cols-3 gap-4 mb-10">
         {[["Покупателям", "Вопросы по заказам, возврату и доставке", OPERATOR.supportEmail, "🛒"], ["Продавцам", "Витрина, выплаты, верификация", "info@starttechpro.ru", "🏪"], ["Партнёрам и юр. вопросы", "Договоры, интеграции, СМИ", OPERATOR.legalEmail, "🤝"]].map(([t, d, e, ic]) => (
-          <div key={t} className="bg-surface rounded-2xl shadow-card p-6">
+          <div key={t} className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
             <p className="text-[28px] mb-3">{ic}</p>
             <p className="font-bold text-[15px] text-ink">{t}</p>
             <p className="text-[12.5px] text-ink-soft mt-1 mb-3">{d}</p>
@@ -3651,7 +3651,7 @@ export function ContactsPage() {
       </div>
 
       <div className="grid md:grid-cols-2 gap-6 items-start">
-        <div className="bg-surface rounded-2xl shadow-card p-6">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
           <h2 className="font-display font-bold text-[18px] text-ink mb-4">Написать нам</h2>
           {sent ? (
             <p className="flex items-center gap-2 text-[14px] text-[#4d7327] font-semibold"><CheckCircle2 size={18} /> Сообщение отправлено — ответим на {form.email}.</p>
@@ -3670,7 +3670,7 @@ export function ContactsPage() {
           )}
         </div>
 
-        <div className="bg-surface rounded-2xl shadow-card p-6">
+        <div className="qf-glow-hover bg-surface rounded-2xl shadow-card p-6">
           <h2 className="font-display font-bold text-[18px] text-ink mb-4">Частые вопросы</h2>
           <div className="space-y-2">
             {FAQ.map((f, i) => (
@@ -3801,7 +3801,7 @@ function PasswordChangeCard() {
     setMsg({ ok: true, text: "✓ Пароль изменён! Используйте новый при следующем входе." });
   };
   return (
-    <div className="mt-6 p-5 rounded-2xl border border-line-soft bg-surface">
+    <div className="qf-glow-hover mt-6 p-5 rounded-2xl border border-line-soft bg-surface">
       <h3 className="font-display font-bold text-[16px] text-ink mb-1">🔑 Смена пароля</h3>
       <p className="text-[11.5px] text-ink-mute mb-3">Новый пароль будет использоваться для входа в аккаунт.</p>
       <div className="grid sm:grid-cols-3 gap-2">

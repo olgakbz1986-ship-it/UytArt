@@ -101,7 +101,7 @@ export default function AgentPanel() {
   const done = tasks.filter((t) => t.status === "done").length;
 
   return (
-    <section className="relative bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden">
+    <section className="qf-glow-hover relative bg-surface rounded-2xl shadow-card border border-line-soft overflow-hidden">
       <header className="px-5 py-4 bg-dark text-cream flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="w-9 h-9 rounded-[10px] bg-accent flex items-center justify-center">
@@ -156,7 +156,7 @@ export default function AgentPanel() {
               const hit = searchQ && m.text.toLowerCase().includes(searchQ.toLowerCase());
               return (
                 <div key={m.id} className={`group flex ${m.from === "user" ? "justify-end" : "justify-start"} items-start gap-1.5`}>
-                  {m.from === "agent" && <div className={`flex-1 max-w-[78%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-snug bg-surface text-ink border ${hit ? "border-accent" : "border-line-soft"} rounded-bl-sm`}>{m.photo && <img src={m.photo} alt="" className="block w-20 h-20 object-cover rounded-[10px] mb-1.5" />}{m.text}</div>}
+                  {m.from === "agent" && <div className={`qf-glow-hover flex-1 max-w-[78%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-snug bg-surface text-ink border ${hit ? "border-accent" : "border-line-soft"} rounded-bl-sm`}>{m.photo && <img src={m.photo} alt="" className="block w-20 h-20 object-cover rounded-[10px] mb-1.5" />}{m.text}</div>}
                   {m.from === "user" && (
                     <>
                       <button onClick={() => deleteMessage(m.id)} className="opacity-0 group-hover:opacity-100 mt-1 text-ink-mute hover:text-error cursor-pointer"><Trash2 size={12} /></button>

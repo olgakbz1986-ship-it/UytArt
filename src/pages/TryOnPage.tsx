@@ -82,7 +82,7 @@ export function TryOnPage() {
         {/* Левая колонка: Загрузка */}
         <div className="space-y-6">
           {/* Фото товара */}
-          <div className="bg-surface rounded-2xl border border-line-soft p-4">
+          <div className="qf-glow-hover bg-surface rounded-2xl border border-line-soft p-4">
             <p className="text-[12px] font-bold uppercase tracking-wide text-ink-mute mb-3">1. Товар из каталога</p>
             <div className="aspect-square rounded-xl bg-cream/50 flex items-center justify-center overflow-hidden border border-line-soft">
               {productImageUrl ? (
@@ -94,7 +94,7 @@ export function TryOnPage() {
           </div>
 
           {/* Фото пользователя */}
-          <div className="bg-surface rounded-2xl border border-line-soft p-4">
+          <div className="qf-glow-hover bg-surface rounded-2xl border border-line-soft p-4">
             <p className="text-[12px] font-bold uppercase tracking-wide text-ink-mute mb-3">2. Ваше фото (или фото комнаты)</p>
             <label className="aspect-square rounded-xl border-2 border-dashed border-line bg-cream/30 flex flex-col items-center justify-center cursor-pointer hover:border-accent hover:bg-accent/5 transition-all group">
               {userImage ? (
