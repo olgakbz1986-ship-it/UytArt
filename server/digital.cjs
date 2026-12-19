@@ -391,6 +391,25 @@ function mount(app, { guard, softGuard, db }) {
     } catch (e) { console.error("[DIGITAL UPLOAD ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
+  /* ===== получение метаданных артефакта ===== */
+  app.get("/api/digital/assets/meta/:productId/:filename", guard, async (req, res) => {
+    try {
+      const { productId, filename } = req.params;
+      const meta = assets.getAssetMeta(productId, filename);
+      if (!meta) return res.status(404).json({ error: "not_found" });
+      
+      // Проверка прав: только владелец продукта или покупатель может видеть метаданные
+      const product = seg().products.find((p) => p.id === productId);
+      if (!product) return res.status(404).json({ error: "not_found" });
+      if (product.ownerId !== req.userId) {
+        const isBuyer = seg().purchases.some((p) => p.productId === productId && p.userId === req.userId);
+        if (!isBuyer) return res.status(403).json({ error: "forbidden" });
+      }
+      
+      res.json(meta);
+    } catch (e) { console.error("[DIGITAL ASSET META ERROR]", e); res.status(500).json({ error: "server" }); }
+  });
+
   /* ===== загрузка публичного превью ===== */
   app.post("/api/digital/preview", guard, async (req, res) => {
     try {
