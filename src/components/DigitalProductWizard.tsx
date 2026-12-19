@@ -27,7 +27,7 @@ import {
   DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, LICENSE_DESCRIPTIONS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
 } from "../types/digital";
 import { Btn, Field } from "./ui";
-import { DigitalViewer, FilePreviewModal, ViewerKind, VideoViewer } from "./viewers";
+import { DigitalViewer, FilePreviewModal, ViewerKind, VideoViewer, ChatSimulator } from "./viewers";
 import { Sparkles } from "lucide-react";
 import { Model3DViewer } from "./Model3DViewer";
 import digitalCatalog from "../../shared/digital-catalog.json";
@@ -429,6 +429,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   </div>
                 ))}
                 <button type="button" onClick={() => set("outputExamples", [...d.outputExamples, ""])} className="text-[12px] text-accent hover:underline">+ Добавить пример</button>
+                {/* ChatSimulator-превью outputExamples (этап 13D-4) */}
+                {d.outputExamples?.filter(Boolean).length > 0 && (
+                  <div className="mt-3">
+                    <ChatSimulator exampleOutputs={d.outputExamples.filter(Boolean)} compact />
+                  </div>
+                )}
               </div>
               <Field label="Целевая модель ИИ">
                 <select className="field" value={d.targetAI} onChange={(e) => set("targetAI", e.target.value as TargetAIModel)}>
