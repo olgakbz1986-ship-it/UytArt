@@ -74,6 +74,7 @@ export const emptyDraft = () => ({
   /* book */ language: "ru", author: "", pageCount: "",
   /* course */ level: "beginner", courseDuration: "", curriculum: "",
   /* ecosystem */ integrations: "",
+  files: undefined,
 });
 type Draft = ReturnType<typeof emptyDraft>;
 
@@ -613,6 +614,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
         if (e.step && typeof e.step === "number") setStep(e.step);
         draftIdRef.current = editing.id;
         setDraftId(editing.id);
+        setPreviewCardModalOpen(false);
         setD({
           ...emptyDraft(),
           type: editing.type, title: editing.title, description: editing.description,
@@ -621,6 +623,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           step: editing.step ?? 1,
           containerType: e.containerType || "",
           previewName: editing.previewUrl.split("/").pop() || "", testDriveLimit: editing.testDriveLimit,
+          files: (e as any).files || undefined,
           gallery: editing.gallery || [], videoPreviewUrl: editing.videoPreviewUrl || "", outputExamples: editing.outputExamples?.length ? editing.outputExamples : [""],
           deliveryConfig: e.deliveryConfig || null,
           priceVariants: e.priceVariants || null,
