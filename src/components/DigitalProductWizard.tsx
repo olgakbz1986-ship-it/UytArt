@@ -27,8 +27,10 @@ import {
   DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, LICENSE_DESCRIPTIONS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
 } from "../types/digital";
 import { Btn, Field } from "./ui";
+import { DigitalViewer, FilePreviewModal, ViewerKind } from "./viewers";
 import { Sparkles } from "lucide-react";
 import { Model3DViewer } from "./Model3DViewer";
+import digitalCatalog from "../../shared/digital-catalog.json";
 import OverlimitPackModal from "./OverlimitPackModal";
 import { useTariffStore, LimitReachedError } from "../lib/tariff";
 import { DigitalUploadError, uploadDigitalAsset } from "../lib/digitalUpload";
@@ -254,6 +256,9 @@ export function DigitalProductBasics({ d, set }: any) {
 }
 
 export function DigitalProductFields({ d, set, editing, showFiles, showTypeFields }: any) {
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [previewModalKind, setPreviewModalKind] = useState<ViewerKind>("image");
+  const [previewModalUrl, setPreviewModalUrl] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const previewConfig = d.type ? digitalFormatByType[d.type as DigitalProductType] : null;
   const sessionUserId = useAppStore((state) => state.session?.userId);
@@ -344,6 +349,18 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                     />
                     <span className="text-[11px] text-ink-mute">демо</span>
                   </div>
+              {/* Живой предпросмотр файла продукта (этап 13D) */}
+              {d.fileUrl && d.type && (() => {
+                const catalog = digitalCatalog;
+                const vKind: ViewerKind = (catalog.types as any)[d.type]?.viewerKind || "image";
+                return (
+                  <div className="mt-3 space-y-2">
+                    <DigitalViewer kind={vKind} url={d.fileUrl} compact />
+                    <button type="button" onClick={() => { setPreviewModalKind(vKind); setPreviewModalUrl(d.fileUrl); setPreviewModalOpen(true); }}
+                      className="text-xs text-accent hover:underline">Развернуть</button>
+                  </div>
+                );
+              })()}
                   {d.previewUrl && (
                     d.previewMode === "video" ? (
                       <video src={d.previewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
@@ -507,6 +524,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
           )}
           {showTypeFields && !d.type && <p className="text-[13px] text-ink-mute">Сначала выберите тип продукта (шаг 1).</p>}
 
+          <FilePreviewModal
+            open={previewModalOpen}
+            onClose={() => setPreviewModalOpen(false)}
+            kind={previewModalKind}
+            url={previewModalUrl}
+          />
     </>
   );
 }
