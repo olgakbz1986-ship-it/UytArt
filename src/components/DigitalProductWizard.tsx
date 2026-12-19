@@ -1084,7 +1084,9 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
     { label: "Описание (20–2000)", ok: d.description?.trim().length >= 20 && d.description?.trim().length <= 2000 },
     { label: "Цена (0–1 000 000)", ok: Number(d.price) >= 0 && Number(d.price) <= 1_000_000 },
     { label: "Файл продукта", ok: !!d.fileUrl || editing, hidden: digitalFormatByType[d.type as DigitalProductType]?.fileRequired === false },
-    { label: "Превью (png/jpg)", ok: !!d.previewUrl },
+    { label: "Превью", ok: !!(d.previewUrl && d.previewName) },
+    { label: "Галерея", ok: (d.gallery?.length || 0) > 0, hidden: !d.type || (digitalCatalog.types as any)[d.type]?.galleryMax === 0 },
+    { label: "Видео-превью", ok: !!d.videoPreviewUrl, hidden: !d.type || (digitalCatalog.types as any)[d.type]?.viewerKind !== "video" },
     { label: "Поля типа", ok: (() => {
         if (d.type === "prompt") return !!d.systemPrompt?.trim();
         if (d.type === "agent") { try { JSON.parse(d.agentConfig); return true; } catch { return false; } }
