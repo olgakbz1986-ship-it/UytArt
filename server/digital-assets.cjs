@@ -62,6 +62,16 @@ function processAsset(fileBuffer, originalName, productId, assetType = 'product'
   const size = fileBuffer.length;
   const ext = path.extname(filename).slice(1).toLowerCase();
 
+  // Определение статуса обработки в зависимости от расширения файла
+  let status = "ready";
+  if (["blend", "fbx", "max", "ma", "mb", "skp"].includes(ext)) {
+    status = "needsConversion";
+  } else if (["mp3", "wav", "ogg", "flac", "m4a"].includes(ext) && assetType === "product") {
+    status = "needsWaveform";
+  } else if (["psd", "ai", "indd", "cdr"].includes(ext)) {
+    status = "needsRasterization";
+  }
+
   const meta = {
     originalName,
     filename,
@@ -71,7 +81,7 @@ function processAsset(fileBuffer, originalName, productId, assetType = 'product'
     assetType,
     productId,
     createdAt: new Date().toISOString(),
-    status: 'ready', // В будущем может стать 'needsConversion', 'needsThumb' и т.д.
+    status,
   };
 
   // 3. Сохраняем meta.json в папку meta
