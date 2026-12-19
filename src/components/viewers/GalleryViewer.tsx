@@ -8,6 +8,29 @@ interface Props {
 export function GalleryViewer({ urls, compact = false }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  
+  // Состояния для свайпов
+  const [touchStart, setTouchStart] = useState(0);
+  const [touchEnd, setTouchEnd] = useState(0);
+  const minSwipeDistance = 50;
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(0);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+    if (isLeftSwipe) goTo(selectedIndex + 1);
+    if (isRightSwipe) goTo(selectedIndex - 1);
+  };
 
   if (!urls || urls.length === 0) return <div className="text-ink-mute text-sm">Галерея пуста</div>;
 
@@ -21,7 +44,13 @@ export function GalleryViewer({ urls, compact = false }: Props) {
   return (
     <div className="space-y-2">
       {/* Основное изображение */}
-      <div className="relative bg-surface rounded-xl overflow-hidden border border-line-soft cursor-pointer" onClick={() => setLightboxOpen(true)}>
+      <div 
+        className="relative bg-surface rounded-xl overflow-hidden border border-line-soft cursor-pointer touch-pan-y" 
+        onClick={() => setLightboxOpen(true)}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+      >
         <img
           src={urls[selectedIndex]}
           alt={`Gallery ${selectedIndex + 1}`}
@@ -31,12 +60,14 @@ export function GalleryViewer({ urls, compact = false }: Props) {
         {urls.length > 1 && (
           <>
             <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); goTo(selectedIndex - 1); }}
               className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/60 text-white rounded-full w-8 h-8 flex items-center justify-center hover:bg-black/80"
             >
               ‹
             </button>
             <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); goTo(selectedIndex + 1); }}
               className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/60 text-white rounded-full w-8 h-8 flex items-center justify-center hover:bg-black/80"
             >
@@ -44,7 +75,7 @@ export function GalleryViewer({ urls, compact = false }: Props) {
             </button>
           </>
         )}
-        <div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
+        <div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded pointer-events-none">
           {selectedIndex + 1} / {urls.length}
         </div>
       </div>
@@ -55,45 +86,13 @@ export function GalleryViewer({ urls, compact = false }: Props) {
           {urls.map((url, i) => (
             <button
               key={i}
+              type="button"
               onClick={() => setSelectedIndex(i)}
               className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors ${i === selectedIndex ? "border-accent" : "border-transparent hover:border-line-soft"}`}
             >
               <img src={url} alt={`Thumb ${i + 1}`} className="w-full h-full object-cover" />
             </button>
           ))}
-        </div>
-      )}
-
-      {/* Лайтбокс */}
-      {lightboxOpen && (
-        <div
-          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <button
-            onClick={() => setLightboxOpen(false)}
-            className="absolute top-4 right-4 text-white text-3xl hover:text-gray-300"
-          >
-            ×
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); goTo(selectedIndex - 1); }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-white text-4xl hover:text-gray-300"
-          >
-            ‹
-          </button>
-          <img
-            src={urls[selectedIndex]}
-            alt={`Gallery ${selectedIndex + 1}`}
-            className="max-w-full max-h-full object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-          <button
-            onClick={(e) => { e.stopPropagation(); goTo(selectedIndex + 1); }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-white text-4xl hover:text-gray-300"
-          >
-            ›
-          </button>
         </div>
       )}
     </div>

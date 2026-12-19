@@ -34,7 +34,7 @@ function ModelContent({ url }: { url: string }) {
 
 export function Model3DViewer({ url, className }: Props) {
   return (
-    <div className={className || "w-full h-[400px] rounded-2xl overflow-hidden bg-dark/5"}>
+    <div className={className || "w-full h-[400px] rounded-2xl overflow-hidden bg-dark/5 touch-none"}>
       <Canvas camera={{ position: [0, 0, 5], fov: 45 }}>
         <ambientLight intensity={0.6} />
         <directionalLight position={[10, 10, 5]} intensity={1.2} />
@@ -43,7 +43,7 @@ export function Model3DViewer({ url, className }: Props) {
             <ModelContent url={url} />
           </Center>
         </Suspense>
-        <OrbitControls enablePan enableZoom enableRotate />
+        <OrbitControls enablePan enableZoom enableRotate makeDefault />
       </Canvas>
     </div>
   );
