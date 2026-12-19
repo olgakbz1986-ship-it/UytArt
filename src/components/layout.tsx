@@ -562,6 +562,15 @@ export function Header() {
 }
 
 /* ---------- иконки соцсетей ---------- */
+function MaxIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fillRule="evenodd" d="M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8Zm0 4.25a5.15 5.15 0 1 1 0 10.3 5.15 5.15 0 0 1 0-10.3Z" />
+      <path d="M5.6 18.1c-.1 1.55-.45 2.85-1.1 3.7-.2.26-.04.66.28.6 1.6-.3 2.95-1.05 3.95-2.1l-3.13-2.2Z" />
+    </svg>
+  );
+}
+
 function TelegramIcon() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -627,6 +636,10 @@ export function Footer() {
             <a href="https://vc.ru/@uyutart" target="_blank" rel="noopener noreferrer" aria-label="VC.RU"
               className="w-9 h-9 rounded-[10px] bg-white/10 flex items-center justify-center text-cream/80 hover:bg-accent hover:text-ink transition-colors duration-200">
               <VcRuIcon />
+            </a>
+            <a href="https://max.ru/uyutart" target="_blank" rel="noopener noreferrer" aria-label="MAX"
+              className="w-9 h-9 rounded-[10px] bg-white/10 flex items-center justify-center text-cream/80 hover:bg-accent hover:text-ink transition-colors duration-200">
+              <MaxIcon />
             </a>
           </div>
         </div>
