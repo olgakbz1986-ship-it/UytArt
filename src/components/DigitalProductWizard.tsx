@@ -571,6 +571,9 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
   const [step, setStep] = useState(1);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [limitWall, setLimitWall] = useState<{ title: string; limit: number; used: number; action?: string } | null>(null);
+  const [previewCardModalOpen, setPreviewCardModalOpen] = useState(false);
+  const [previewCardModalKind, setPreviewCardModalKind] = useState<ViewerKind>("image");
+  const [previewCardModalUrl, setPreviewCardModalUrl] = useState<string>("");
   const [d, setD] = useState<Draft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -946,6 +949,20 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
                   d.outputExamples?.filter(Boolean).length > 0 ? `Примеры: ${d.outputExamples.filter(Boolean).length}` : null
                 ].filter(Boolean).join(", ")} />
               )}
+              {/* Артефакты (этап 13D-6) */}
+              {(() => {
+                const artifactCount = [d.fileUrl, d.previewUrl, ...(d.gallery || []), d.videoPreviewUrl].filter(Boolean).length;
+                const containerReady = d.fileUrl && d.previewUrl;
+                return <SummaryRow l="Артефакты" v={`${artifactCount} файл(ов), контейнер ${containerReady ? "готов" : "не готов"}`} />;
+              })()}
+              {d.fileUrl && d.type && (
+                <button type="button" onClick={() => {
+                  const vKind: ViewerKind = (digitalCatalog.types as any)[d.type]?.viewerKind || "image";
+                  setPreviewCardModalKind(vKind);
+                  setPreviewCardModalUrl(d.fileUrl);
+                  setPreviewCardModalOpen(true);
+                }} className="text-xs text-accent hover:underline mt-2">Открыть предпросмотр карточки</button>
+              )}
               <p className="text-[12px] text-ink-mute pt-2">После публикации файл продукта хранится в приватной зоне и выдаётся покупателям только через временную ссылку (15 минут) после подтверждения оплаты.</p>
 
               {/* Живой предпросмотр карточки (Этап 3.3b) */}
@@ -1003,6 +1020,12 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
           reason={limitWall.title}
         />
       )}
+      <FilePreviewModal
+        open={previewCardModalOpen}
+        onClose={() => setPreviewCardModalOpen(false)}
+        kind={previewCardModalKind}
+        url={previewCardModalUrl}
+      />
     </div>
   );
 }
