@@ -3,6 +3,7 @@ import { ShoppingBag, Heart, MessageSquare, Star, MapPin , Building2, Truck, Pac
 import { SellerAboutModal } from "./SellerAboutModal";
 import { SpecSections } from "./SpecSections";
 import { Model3DViewer } from "./Model3DViewer";
+import { DigitalViewer, VideoViewer, GalleryViewer, ChatSimulator } from "./viewers";
 
 /* ЭТАП 2 (п.3): контракт ответа серверного калькулятора логистики
    GET /api/products/:id/logistics (server/index.cjs) совпадает с типом
@@ -90,7 +91,13 @@ export function ProductViewCore(p: ProductViewCoreProps) {
         {/* Галерея */}
         <div>
           <div className="relative aspect-square rounded-2xl overflow-hidden bg-line-soft">
-            {main ? (
+            {p.kind === "digital" && p.digitalMeta ? (
+              <DigitalViewer 
+                kind={p.digitalMeta.viewerKind || "image"} 
+                url={p.digitalMeta.fileUrl || p.digitalMeta.previewUrl} 
+                compact={false} 
+              />
+            ) : main ? (
               main.type === "video" ? (
                 <video src={main.url} className="w-full h-full object-cover" muted controls={p.interactive} />
               ) : main.type === "3d" ? (
@@ -113,6 +120,27 @@ export function ProductViewCore(p: ProductViewCoreProps) {
                   {m.type === "video" ? <video src={m.url} className="w-full h-full object-cover" muted /> : m.type === "image" ? <img src={m.url} className="w-full h-full object-cover" alt="" /> : <span className="w-full h-full flex items-center justify-center bg-dark text-cream text-xs">{m.type === "3d" ? "3D" : "Демо"}</span>}
                 </button>
               ))}
+            </div>
+          )}
+
+          {/* Дополнительные медиа для цифровых товаров (этап 13F-1) */}
+          {p.kind === "digital" && p.digitalMeta && (
+            <div className="mt-4 space-y-4">
+              {p.digitalMeta.gallery && p.digitalMeta.gallery.length > 0 && (
+                <GalleryViewer urls={p.digitalMeta.gallery} />
+              )}
+              {p.digitalMeta.videoPreviewUrl && (
+                <div className="rounded-xl overflow-hidden border border-line-soft">
+                  <VideoViewer url={p.digitalMeta.videoPreviewUrl} compact />
+                </div>
+              )}
+              {(p.digitalMeta.outputExamples?.length > 0 || p.digitalMeta.systemPrompt) && (
+                <ChatSimulator 
+                  productId={p.productId} 
+                  exampleOutputs={p.digitalMeta.outputExamples?.filter(Boolean)} 
+                  compact 
+                />
+              )}
             </div>
           )}
         </div>
