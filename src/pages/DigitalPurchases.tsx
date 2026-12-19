@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore } from "../lib/store";
 import { Btn } from "../components/ui";
+import { FilePreviewModal } from "../components/viewers";
+import digitalCatalog from "../../shared/digital-catalog.json";
 import type { DigitalProduct } from "../types/digital";
 
 interface OrderPurchase {
@@ -22,6 +24,10 @@ interface OrderPurchase {
 export function DigitalPurchasesPage() {
   const session = useAppStore((s) => s.session);
   const [orders, setOrders] = useState<OrderPurchase[]>([]);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [previewModalKind, setPreviewModalKind] = useState<string>("image");
+  const [previewModalUrl, setPreviewModalUrl] = useState<string>("");
+
   const [loading, setLoading] = useState(!!session?.userId);
 
   useEffect(() => {
@@ -52,6 +58,7 @@ export function DigitalPurchasesPage() {
       alert("Токен скачивания отсутствует. Обратитесь в поддержку.");
       return;
     }
+
     if (!order.canDownload) {
       alert("Срок действия ссылки истёк или лимит скачиваний исчерпан.");
       return;
@@ -74,6 +81,15 @@ export function DigitalPurchasesPage() {
       console.error("Download failed", e);
       alert("Не удалось начать загрузку.");
     }
+  };
+
+  const handleView = (order: any) => {
+    const p = order.product;
+    if (!p) return;
+    const viewerKind = (digitalCatalog.types as any)[p.type]?.viewerKind || "image";
+    setPreviewModalKind(viewerKind);
+    setPreviewModalUrl(p.previewUrl || p.fileUrl || "");
+    setPreviewModalOpen(true);
   };
 
   const handleViewContent = (productId: string) => {
@@ -145,6 +161,9 @@ export function DigitalPurchasesPage() {
                 <Btn size="sm" variant="primary" onClick={() => handleDownload(order)}>
                   Скачать
                 </Btn>
+                <Btn size="sm" variant="outline" onClick={() => handleView(order)} disabled={!order.product?.previewUrl && !order.product?.fileUrl}>
+                  Просмотр
+                </Btn>
                 {(order.product?.type === "prompt" || order.product?.type === "agent") && (
                   <Btn size="sm" variant="outline" onClick={() => handleViewContent(order.productId)}>
                     Открыть доступ
@@ -158,6 +177,12 @@ export function DigitalPurchasesPage() {
           ))}
         </div>
       )}
+      <FilePreviewModal
+        open={previewModalOpen}
+        onClose={() => setPreviewModalOpen(false)}
+        kind={previewModalKind as any}
+        url={previewModalUrl}
+      />
     </div>
   );
 }
