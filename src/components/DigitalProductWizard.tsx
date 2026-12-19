@@ -27,7 +27,7 @@ import {
   DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, LICENSE_DESCRIPTIONS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
 } from "../types/digital";
 import { Btn, Field } from "./ui";
-import { DigitalViewer, FilePreviewModal, ViewerKind } from "./viewers";
+import { DigitalViewer, FilePreviewModal, ViewerKind, VideoViewer } from "./viewers";
 import { Sparkles } from "lucide-react";
 import { Model3DViewer } from "./Model3DViewer";
 import digitalCatalog from "../../shared/digital-catalog.json";
@@ -381,6 +381,11 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 <Field label="Видео-превью (URL)">
                   <input className="field" value={d.videoPreviewUrl} onChange={(e) => set("videoPreviewUrl", e.target.value)} placeholder="https://..." />
                 </Field>
+                {d.videoPreviewUrl && (
+                  <div className="mt-2">
+                    <VideoViewer url={d.videoPreviewUrl} compact />
+                  </div>
+                )}
                 <div>
                   <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до 10 URL, по одному на строку)</p>
                   <textarea className="field min-h-[100px]" value={d.gallery.join("\n")} onChange={(e) => set("gallery", e.target.value.split("\n").filter(Boolean).slice(0, 10))} placeholder="https://...\nhttps://..." />
