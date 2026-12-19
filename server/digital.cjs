@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const storage = require("./digital-storage.cjs");
+const assets = require('./digital-assets.cjs');
 const DIGITAL_CATALOG = require("./digital-formats.cjs");
 const ALLOWED_FILE_FORMATS = DIGITAL_CATALOG.formats;
 
@@ -370,7 +371,13 @@ function mount(app, { guard, softGuard, db }) {
         if (product.ownerId !== req.userId) return res.status(403).json({ error: "forbidden" });
       }
 
-      const fileUrl = storage.uploadDigitalFile(buf, String(filename));
+      let fileUrl;
+      if (productId) {
+        const result = assets.processAsset(buf, String(filename), productId, "product");
+        fileUrl = result.filepath;
+      } else {
+        fileUrl = storage.uploadDigitalFile(buf, String(filename)); // fallback для случаев без productId
+      }
       if (productId) { // если продукт уже создан — привязка строго владельцем
         writeSeg((s) => {
           const p = s.products.find((x) => x.id === productId);
@@ -574,7 +581,11 @@ function mount(app, { guard, softGuard, db }) {
         if (Date.parse(version) <= 0) { /* noop */ }
         if (parseFloat(version) <= parseFloat(p.version)) { err = 400; return; }
         let fileUrl = p.fileUrl;
-        if (base64 && filename) fileUrl = storage.uploadDigitalFile(Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64"), String(filename));
+        if (base64 && filename) {
+          const buf = Buffer.from(String(base64).replace(/^data:.*?;base64,/, ""), "base64");
+          const result = assets.processAsset(buf, String(filename), req.params.id, "product");
+          fileUrl = result.filepath;
+        }
         p.version = version; p.fileUrl = fileUrl; p.updatedAt = new Date().toISOString();
         s.versions.push({ id: crypto.randomUUID(), productId: p.id, version, fileUrl, releasedAt: p.updatedAt });
         const buyers = [...new Set(s.purchases.filter((x) => x.productId === p.id).map((x) => x.userId))];
