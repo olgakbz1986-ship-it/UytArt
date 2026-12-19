@@ -57,7 +57,24 @@
         "gallery": true,
         "video": false,
         "outputExample": false
-      }
+      },
+      "viewerKind": "iframe",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 5,
+      "aiArtifacts": [
+        "bullets"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "gallery",
+        "iframe",
+        "delivery",
+        "summary"
+      ]
     },
     "prompt": {
       "label": "Промт / набор промтов",
@@ -93,7 +110,25 @@
         "gallery": false,
         "video": false,
         "outputExample": true
-      }
+      },
+      "viewerKind": "chat",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 0,
+      "aiArtifacts": [
+        "bullets",
+        "tags"
+      ],
+      "sections": [
+        "description",
+        "systemPrompt",
+        "examples",
+        "targetAI",
+        "chat",
+        "delivery",
+        "summary"
+      ]
     },
     "skill": {
       "label": "Скилл для ИИ-агента",
@@ -130,7 +165,23 @@
         "gallery": false,
         "video": false,
         "outputExample": true
-      }
+      },
+      "viewerKind": "table",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 0,
+      "aiArtifacts": [
+        "bullets"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "config",
+        "examples",
+        "delivery",
+        "summary"
+      ]
     },
     "agent": {
       "label": "Готовый ИИ-агент",
@@ -167,7 +218,24 @@
         "gallery": false,
         "video": false,
         "outputExample": true
-      }
+      },
+      "viewerKind": "chat",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 3,
+      "aiArtifacts": [
+        "bullets",
+        "compatibility"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "config",
+        "chat",
+        "delivery",
+        "summary"
+      ]
     },
     "subscription": {
       "label": "Подписка на каталог",
@@ -200,7 +268,20 @@
         "gallery": false,
         "video": false,
         "outputExample": false
-      }
+      },
+      "viewerKind": "combo",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 0,
+      "aiArtifacts": [],
+      "sections": [
+        "description",
+        "tiers",
+        "pool",
+        "delivery",
+        "summary"
+      ]
     },
     "3d_model": {
       "label": "3D-модель",
@@ -236,7 +317,28 @@
         "gallery": true,
         "video": true,
         "outputExample": false
-      }
+      },
+      "viewerKind": "model3d",
+      "previewPipeline": [
+        "thumb",
+        "glb"
+      ],
+      "galleryMax": 10,
+      "aiArtifacts": [
+        "cover",
+        "renders",
+        "bullets"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "gallery",
+        "video",
+        "meta",
+        "delivery",
+        "summary"
+      ]
     },
     "software": {
       "label": "Программа / код",
@@ -277,7 +379,24 @@
         "gallery": true,
         "video": false,
         "outputExample": false
-      }
+      },
+      "viewerKind": "gallery",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 5,
+      "aiArtifacts": [
+        "bullets"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "gallery",
+        "specs",
+        "delivery",
+        "summary"
+      ]
     },
     "game": {
       "label": "Игра / приложение",
@@ -314,7 +433,26 @@
         "gallery": true,
         "video": true,
         "outputExample": false
-      }
+      },
+      "viewerKind": "combo",
+      "previewPipeline": [
+        "thumb",
+        "video"
+      ],
+      "galleryMax": 5,
+      "aiArtifacts": [
+        "bullets"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "video",
+        "gallery",
+        "iframe",
+        "delivery",
+        "summary"
+      ]
     },
     "graphics": {
       "label": "Графика / дизайн",
@@ -353,7 +491,25 @@
         "gallery": true,
         "video": false,
         "outputExample": false
-      }
+      },
+      "viewerKind": "gallery",
+      "previewPipeline": [
+        "thumb",
+        "watermark"
+      ],
+      "galleryMax": 10,
+      "aiArtifacts": [
+        "cover",
+        "bullets"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "gallery",
+        "delivery",
+        "summary"
+      ]
     },
     "music": {
       "label": "Музыка / звук",
@@ -390,7 +546,25 @@
         "gallery": false,
         "video": true,
         "outputExample": false
-      }
+      },
+      "viewerKind": "audio",
+      "previewPipeline": [
+        "thumb",
+        "waveform"
+      ],
+      "galleryMax": 3,
+      "aiArtifacts": [
+        "cover",
+        "tags"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "audio",
+        "delivery",
+        "summary"
+      ]
     },
     "book": {
       "label": "Книга / аудиокнига",
@@ -425,7 +599,26 @@
         "gallery": false,
         "video": false,
         "outputExample": false
-      }
+      },
+      "viewerKind": "reader",
+      "previewPipeline": [
+        "thumb",
+        "pages"
+      ],
+      "galleryMax": 5,
+      "aiArtifacts": [
+        "cover",
+        "annotation",
+        "toc"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "reader",
+        "delivery",
+        "summary"
+      ]
     },
     "course": {
       "label": "Курс / знания",
@@ -461,7 +654,26 @@
         "gallery": true,
         "video": true,
         "outputExample": false
-      }
+      },
+      "viewerKind": "combo",
+      "previewPipeline": [
+        "thumb",
+        "video"
+      ],
+      "galleryMax": 5,
+      "aiArtifacts": [
+        "posters",
+        "modules"
+      ],
+      "sections": [
+        "description",
+        "file",
+        "preview",
+        "video",
+        "curriculum",
+        "delivery",
+        "summary"
+      ]
     },
     "ecosystem": {
       "label": "Экосистема / автоматизация",
@@ -497,7 +709,20 @@
         "gallery": false,
         "video": false,
         "outputExample": false
-      }
+      },
+      "viewerKind": "combo",
+      "previewPipeline": [
+        "thumb"
+      ],
+      "galleryMax": 0,
+      "aiArtifacts": [],
+      "sections": [
+        "description",
+        "components",
+        "pricing",
+        "delivery",
+        "summary"
+      ]
     }
   },
   "categories": {
