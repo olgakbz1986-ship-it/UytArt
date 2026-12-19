@@ -391,6 +391,53 @@ function mount(app, { guard, softGuard, db }) {
     } catch (e) { console.error("[DIGITAL UPLOAD ERROR]", e); res.status(500).json({ error: "server" }); }
   });
 
+  /* ===== запуск обработки артефакта (симуляция) ===== */
+  app.post("/api/digital/assets/process/:productId/:filename", guard, async (req, res) => {
+    try {
+      const { productId, filename } = req.params;
+      const metaPath = path.join(assets.BASE_DIR, productId, "meta", `${filename}.json`);
+      
+      if (!fs.existsSync(metaPath)) return res.status(404).json({ error: "not_found" });
+      
+      const product = seg().products.find((p) => p.id === productId);
+      if (!product || product.ownerId !== req.userId) return res.status(403).json({ error: "forbidden" });
+      
+      let meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      
+      if (meta.status === "ready") {
+        return res.json({ message: "Уже обработано", meta });
+      }
+      
+      // Симуляция обработки (в реальности здесь был бы вызов ffmpeg, blender или sharp)
+      meta.status = "processing";
+      fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+      
+      // Имитация задержки обработки
+      setTimeout(() => {
+        meta.status = "ready";
+        meta.processedAt = new Date().toISOString();
+        
+        // Создание фиктивного результата обработки
+        if (meta.ext === "blend" || meta.ext === "fbx") {
+          // Симуляция конвертации в glb
+          const glbName = filename.replace(/\.[^.]+$/, ".glb");
+          fs.writeFileSync(path.join(assets.BASE_DIR, productId, "product", glbName), Buffer.from("dummy glb content"));
+          meta.convertedTo = glbName;
+        } else if (["mp3", "wav", "ogg", "flac", "m4a"].includes(meta.ext)) {
+          // Симуляция генерации waveform
+          const waveformName = filename.replace(/\.[^.]+$/, ".waveform.json");
+          fs.writeFileSync(path.join(assets.BASE_DIR, productId, "product", waveformName), JSON.stringify({ data: [0.1, 0.5, 0.8, 0.3, 0.1] }));
+          meta.waveformFile = waveformName;
+        }
+        
+        fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+        console.log(`[ASSET PROCESSED] ${productId}/${filename} -> ready`);
+      }, 1500); // 1.5 секунды симуляции
+      
+      res.json({ message: "Обработка запущена", meta });
+    } catch (e) { console.error("[DIGITAL ASSET PROCESS ERROR]", e); res.status(500).json({ error: "server" }); }
+  });
+
   /* ===== получение метаданных артефакта ===== */
   app.get("/api/digital/assets/meta/:productId/:filename", guard, async (req, res) => {
     try {
