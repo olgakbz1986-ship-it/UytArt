@@ -384,6 +384,21 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 <div>
                   <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до 10 URL, по одному на строку)</p>
                   <textarea className="field min-h-[100px]" value={d.gallery.join("\n")} onChange={(e) => set("gallery", e.target.value.split("\n").filter(Boolean).slice(0, 10))} placeholder="https://...\nhttps://..." />
+                  {/* Сетка миниатюр галереи (этап 13D-2) */}
+                  {d.gallery.length > 0 && (
+                    <div className="grid grid-cols-4 gap-2 mt-2">
+                      {d.gallery.map((url: string, i: number) => (
+                        <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-line-soft cursor-pointer group" onClick={() => { setPreviewModalKind("image"); setPreviewModalUrl(url); setPreviewModalOpen(true); }}>
+                          <img src={url} alt={`Gallery ${i + 1}`} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; (e.target as HTMLImageElement).nextElementSibling?.classList?.remove("hidden"); }} />
+                          <div className="hidden absolute inset-0 bg-red-100 flex items-center justify-center text-[10px] text-red-600 p-1 text-center">Ошибка загрузки</div>
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                            <span className="text-white text-xs opacity-0 group-hover:opacity-100">🔍</span>
+                          </div>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); const arr = d.gallery.filter((_: any, idx: number) => idx !== i); set("gallery", arr); }} className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/10</p>
                 </div>
               </div>
