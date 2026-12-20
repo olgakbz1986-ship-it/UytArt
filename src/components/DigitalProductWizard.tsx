@@ -274,6 +274,14 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
   };
 
   const galleryMax = d.type ? ((digitalCatalog.types as any)[d.type]?.galleryMax ?? 10) : 10;
+  const uploadVideo = async (f: File) => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!["mp4", "webm"].includes(ext)) { alert("Формат ." + ext + " недопустим для видео. Разрешены: mp4, webm."); return; }
+    setBusy(true);
+    try { set("videoPreviewUrl", await uploadDigitalAsset("preview", f, d.type as DigitalProductType)); }
+    catch (error) { alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить видео."); }
+    finally { setBusy(false); }
+  };
   const uploadGallery = async (files: FileList) => {
     const room = galleryMax - (d.gallery?.length || 0);
     if (room <= 0) { alert("Достигнут лимит галереи: " + galleryMax + " изображений для этого типа."); return; }
@@ -350,16 +358,26 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               </div>
             </div>
           )}
+              {d.type && (((digitalCatalog.types as any)[d.type]?.galleryMax || 0) > 0 || ((digitalCatalog.types as any)[d.type]?.previewModes || []).includes("video")) && (
               <div className="rounded-2xl border border-line-soft p-4 space-y-4">
                 <p className="font-bold text-[13.5px] text-ink mb-1">Расширенные медиа</p>
-                <Field label="Видео-превью (URL)">
-                  <input className="field" value={d.videoPreviewUrl} onChange={(e) => set("videoPreviewUrl", e.target.value)} placeholder="https://..." />
-                </Field>
+                <div>
+                  <p className="text-[12px] text-ink-soft mb-2">Видео-превью (mp4/webm или ссылка)</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="flex items-center gap-2 h-11 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
+                      <span>🎬</span>
+                      <span className="text-[13px] text-ink-soft">{busy ? "Загрузка…" : "Загрузить видео…"}</span>
+                      <input type="file" accept=".mp4,.webm" className="hidden" onChange={(e) => e.target.files?.[0] && uploadVideo(e.target.files[0])} />
+                    </label>
+                    <input className="field flex-1 min-w-[160px]" value={d.videoPreviewUrl} onChange={(e) => set("videoPreviewUrl", e.target.value)} placeholder="или ссылка https://..." />
+                  </div>
+                </div>
                 {d.videoPreviewUrl && (
                   <div className="mt-2">
                     <VideoViewer url={d.videoPreviewUrl} compact />
                   </div>
                 )}
+                {galleryMax > 0 && (
                 <div>
                   <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до {galleryMax}, выбор или drag-drop файлов)</p>
                   <label className="flex items-center justify-center gap-2 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
@@ -388,7 +406,9 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   )}
                   <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/{galleryMax}</p>
                 </div>
+                )}
               </div>
+              )}
           {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview && (
             <div className="rounded-2xl border border-line-soft overflow-hidden">
               <div className="flex items-center justify-between px-4 py-2 border-b border-line-soft bg-surface">
