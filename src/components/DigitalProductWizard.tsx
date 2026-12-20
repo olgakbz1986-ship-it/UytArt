@@ -273,6 +273,24 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     }
   };
 
+  const galleryMax = d.type ? ((digitalCatalog.types as any)[d.type]?.galleryMax ?? 10) : 10;
+  const uploadGallery = async (files: FileList) => {
+    const room = galleryMax - (d.gallery?.length || 0);
+    if (room <= 0) { alert("Достигнут лимит галереи: " + galleryMax + " изображений для этого типа."); return; }
+    const list = Array.from(files).slice(0, room);
+    setBusy(true);
+    try {
+      const urls: string[] = [];
+      for (const f of list) {
+        const ext = (f.name.split(".").pop() || "").toLowerCase();
+        if (!["png", "jpg", "jpeg", "webp"].includes(ext)) { alert("Формат ." + ext + " недопустим для галереи. Разрешены: png, jpg, jpeg, webp."); continue; }
+        urls.push(await uploadDigitalAsset("preview", f, d.type as DigitalProductType));
+      }
+      if (urls.length) set("gallery", [...(d.gallery || []), ...urls].slice(0, galleryMax));
+    } catch (error) {
+      alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить изображения галереи.");
+    } finally { setBusy(false); }
+  };
   const setDemoUrl = useCallback((url: string) => {
     set("previewUrl", url.trim());
     set("demoUrl", url.trim());
@@ -343,8 +361,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   </div>
                 )}
                 <div>
-                  <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до 10 URL, по одному на строку)</p>
-                  <textarea className="field min-h-[100px]" value={d.gallery.join("\n")} onChange={(e) => set("gallery", e.target.value.split("\n").filter(Boolean).slice(0, 10))} placeholder="https://...\nhttps://..." />
+                  <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до {galleryMax}, выбор или drag-drop файлов)</p>
+                  <label className="flex items-center justify-center gap-2 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
+                    <span className="text-[18px]">🖼️</span>
+                    <span className="text-[13px] text-ink-soft">{busy ? "Загрузка…" : "Добавить изображения…"}</span>
+                    <input type="file" accept=".png,.jpg,.jpeg,.webp" multiple className="hidden" onChange={(e) => e.target.files && uploadGallery(e.target.files)} />
+                  </label>
                   {/* Сетка миниатюр галереи (этап 13D-2) */}
                   {d.gallery.length > 0 && (
                     <div className="grid grid-cols-4 gap-2 mt-2">
@@ -355,12 +377,16 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                             <span className="text-white text-xs opacity-0 group-hover:opacity-100">🔍</span>
                           </div>
-                          <button type="button" onClick={(e) => { e.stopPropagation(); const arr = d.gallery.filter((_: any, idx: number) => idx !== i); set("gallery", arr); }} className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">×</button>
+                          <div className="absolute top-1 right-1 flex gap-1">
+                            <button type="button" aria-label="Левее" onClick={(e) => { e.stopPropagation(); if (i === 0) return; const arr = [...d.gallery]; const [x] = arr.splice(i, 1); arr.splice(i - 1, 0, x); set("gallery", arr); }} className="bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">‹</button>
+                            <button type="button" aria-label="Правее" onClick={(e) => { e.stopPropagation(); if (i === d.gallery.length - 1) return; const arr = [...d.gallery]; const [x] = arr.splice(i, 1); arr.splice(i + 1, 0, x); set("gallery", arr); }} className="bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">›</button>
+                            <button type="button" aria-label="Удалить" onClick={(e) => { e.stopPropagation(); const arr = d.gallery.filter((_: any, idx: number) => idx !== i); set("gallery", arr); }} className="bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">×</button>
+                          </div>
                         </div>
                       ))}
                     </div>
                   )}
-                  <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/10</p>
+                  <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/{galleryMax}</p>
                 </div>
               </div>
           {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview && (
