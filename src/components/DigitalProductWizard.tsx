@@ -308,7 +308,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
 
   return (
     <>
-          {showFiles && (
+          {showFiles && d.type && (digitalCatalog.types as any)[d.type]?.delivery?.model !== "access" && (
             <div className="space-y-5 max-w-[560px]">
               <div className="rounded-2xl border border-line-soft p-4">
                 <p className="font-bold text-[13.5px] text-ink mb-1">Файл продукта (приватный)</p>
@@ -409,7 +409,7 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 )}
               </div>
               )}
-          {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview && (
+          {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
             <div className="rounded-2xl border border-line-soft overflow-hidden">
               <div className="flex items-center justify-between px-4 py-2 border-b border-line-soft bg-surface">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute">Живое превью из файла продукта</p>
