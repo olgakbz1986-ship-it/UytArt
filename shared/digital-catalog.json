@@ -74,6 +74,22 @@
         "iframe",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "zip",
+        "autoZipWhenMultiple": true,
+        "demoAccess": true,
+        "buyerReceives": "Архив исходников + доступ к демо"
+      },
+      "presentation": {
+        "cover": "image-required",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "iframe",
+        "cover",
+        "gallery"
       ]
     },
     "prompt": {
@@ -128,6 +144,19 @@
         "chat",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "access",
+        "autoZipWhenMultiple": false,
+        "buyerReceives": "Доступ к промту и примерам в интерфейсе"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": false
+      },
+      "flow": [
+        "chat",
+        "cover"
       ]
     },
     "skill": {
@@ -181,6 +210,20 @@
         "examples",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "file",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Файл скилла (JSON/YAML/Python)"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "table",
+        "cover"
       ]
     },
     "agent": {
@@ -235,6 +278,21 @@
         "chat",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "access",
+        "autoZipWhenMultiple": false,
+        "includesKey": true,
+        "buyerReceives": "Конфигурация агента + лицензионный доступ"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": false
+      },
+      "flow": [
+        "chat",
+        "table",
+        "cover"
       ]
     },
     "subscription": {
@@ -281,6 +339,19 @@
         "pool",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "access",
+        "autoZipWhenMultiple": false,
+        "buyerReceives": "Доступ к подборке продуктов на период"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": false
+      },
+      "flow": [
+        "combo",
+        "cover"
       ]
     },
     "3d_model": {
@@ -338,6 +409,22 @@
         "meta",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "file",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Файл модели (STL/3MF/OBJ/GLB); ZIP только при нескольких файлах"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": true
+      },
+      "flow": [
+        "file",
+        "live",
+        "cover",
+        "gallery",
+        "video"
       ]
     },
     "software": {
@@ -396,6 +483,22 @@
         "specs",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "zip",
+        "autoZipWhenMultiple": true,
+        "includesKey": true,
+        "buyerReceives": "Архив программы + лицензионный ключ"
+      },
+      "presentation": {
+        "cover": "image-required",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "cover",
+        "gallery",
+        "video"
       ]
     },
     "game": {
@@ -452,6 +555,21 @@
         "iframe",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "zip",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Архив сборки или исходников"
+      },
+      "presentation": {
+        "cover": "image-required",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "cover",
+        "video",
+        "gallery"
       ]
     },
     "graphics": {
@@ -509,6 +627,20 @@
         "gallery",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "zip",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Архив исходников и экспортов"
+      },
+      "presentation": {
+        "cover": "image-required",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "cover",
+        "gallery"
       ]
     },
     "music": {
@@ -564,6 +696,21 @@
         "audio",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "file",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Аудиофайл; ZIP только при нескольких треках"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": true
+      },
+      "flow": [
+        "file",
+        "live",
+        "cover",
+        "gallery"
       ]
     },
     "book": {
@@ -618,6 +765,20 @@
         "reader",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "file",
+        "autoZipWhenMultiple": false,
+        "buyerReceives": "Файл книги (PDF/EPUB/FB2) или аудиокнига"
+      },
+      "presentation": {
+        "cover": "image-required",
+        "livePreview": true
+      },
+      "flow": [
+        "file",
+        "live",
+        "cover"
       ]
     },
     "course": {
@@ -673,6 +834,21 @@
         "curriculum",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "access",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Доступ к урокам; материалы — архивом"
+      },
+      "presentation": {
+        "cover": "image-required",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "video",
+        "gallery",
+        "cover"
       ]
     },
     "ecosystem": {
@@ -722,6 +898,20 @@
         "pricing",
         "delivery",
         "summary"
+      ],
+      "delivery": {
+        "model": "zip",
+        "autoZipWhenMultiple": true,
+        "buyerReceives": "Архив конфигураций и интеграций"
+      },
+      "presentation": {
+        "cover": "image-optional",
+        "livePreview": false
+      },
+      "flow": [
+        "file",
+        "combo",
+        "cover"
       ]
     }
   },
