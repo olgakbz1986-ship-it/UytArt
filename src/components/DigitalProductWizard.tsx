@@ -1111,25 +1111,50 @@ async function makeWatermarkedFile(file: File): Promise<File> {
    Показывается справа на десктопе, скрыта на мобильных.
    ============================================================ */
 function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
-  type CheckItem = { label: string; ok: boolean; hidden?: boolean };
-  const checks: CheckItem[] = [
-    { label: "Тип выбран", ok: !!d.type },
-    { label: "Заголовок (5–100)", ok: d.title?.trim().length >= 5 && d.title?.trim().length <= 100 },
-    { label: "Описание (20–2000)", ok: d.description?.trim().length >= 20 && d.description?.trim().length <= 2000 },
-    { label: "Цена (0–1 000 000)", ok: Number(d.price) >= 0 && Number(d.price) <= 1_000_000 },
-    { label: "Файл продукта", ok: !!d.fileUrl || editing, hidden: digitalFormatByType[d.type as DigitalProductType]?.fileRequired === false },
-    { label: "Превью", ok: !!(d.previewUrl && d.previewName) },
-    { label: "Галерея", ok: (d.gallery?.length || 0) > 0, hidden: !d.type || (digitalCatalog.types as any)[d.type]?.galleryMax === 0 },
-    { label: "Видео-превью", ok: !!d.videoPreviewUrl, hidden: !d.type || (digitalCatalog.types as any)[d.type]?.viewerKind !== "video" },
-    { label: "Поля типа", ok: (() => {
-        if (d.type === "prompt") return !!d.systemPrompt?.trim();
-        if (d.type === "agent") { try { JSON.parse(d.agentConfig); return true; } catch { return false; } }
-        return true;
-      })() },
-  ];
-  const visibleChecks = checks.filter((c) => !c.hidden);
-  const total = visibleChecks.length;
-  const done = visibleChecks.filter((c) => c.ok).length;
+  type CheckItem = { label: string; ok: boolean };
+  const type = d.type as DigitalProductType;
+  const typeMeta = type ? (digitalCatalog.types as any)[type] : null;
+  const checks: CheckItem[] = [];
+
+  if (type) {
+    checks.push({ label: "Тип выбран", ok: true });
+    checks.push({ label: "Заголовок (5–100)", ok: d.title?.trim().length >= 5 && d.title?.trim().length <= 100 });
+    checks.push({ label: "Описание (20–2000)", ok: d.description?.trim().length >= 20 && d.description?.trim().length <= 2000 });
+    checks.push({ label: "Цена (0–1 000 000)", ok: Number(d.price) >= 0 && Number(d.price) <= 1_000_000 });
+
+    // Файл продукта: только если delivery.model !== "access"
+    if (typeMeta?.delivery?.model !== "access") {
+      checks.push({ label: "Файл продукта", ok: !!d.fileUrl || editing });
+    }
+
+    // Обложка: по presentation.cover
+    if (typeMeta?.presentation?.cover === "image-required") {
+      checks.push({ label: "Обложка (обязательна)", ok: !!(d.previewUrl && d.previewName) });
+    } else if (typeMeta?.presentation?.cover === "image-optional") {
+      checks.push({ label: "Обложка (рекомендуется)", ok: !!(d.previewUrl && d.previewName) });
+    }
+
+    // Галерея: только при galleryMax > 0
+    if (typeMeta?.galleryMax > 0) {
+      checks.push({ label: "Галерея (до " + typeMeta.galleryMax + ")", ok: (d.gallery?.length || 0) > 0 });
+    }
+
+    // Видео: только при previewModes содержит video
+    if (typeMeta?.previewModes?.includes("video")) {
+      checks.push({ label: "Видео-превью", ok: !!d.videoPreviewUrl });
+    }
+
+    // Поля типа
+    if (type === "prompt") checks.push({ label: "Системный промт", ok: !!d.systemPrompt?.trim() });
+    else if (type === "agent") { try { JSON.parse(d.agentConfig); checks.push({ label: "Конфигурация агента", ok: true }); } catch { checks.push({ label: "Конфигурация агента", ok: false }); } }
+    else if (type === "skill") checks.push({ label: "Формат скилла", ok: !!d.skillFormat });
+    else if (type === "subscription") checks.push({ label: "Цикл оплаты", ok: !!d.billingCycle });
+  } else {
+    checks.push({ label: "Выберите тип товара", ok: false });
+  }
+
+  const total = checks.length;
+  const done = checks.filter((c) => c.ok).length;
   const percent = Math.round((done / total) * 100);
 
   return (
@@ -1146,7 +1171,7 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
           </div>
         </div>
         <ul className="space-y-2">
-          {checks.filter((c) => !c.hidden).map((c) => (
+          {checks.map((c) => (
             <li key={c.label} className="flex items-start gap-2 text-[12.5px]">
               <span className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5 ${c.ok ? "bg-success-soft text-[#4d7327]" : "bg-line-soft text-ink-mute"}`}>
                 {c.ok ? "✓" : "·"}
