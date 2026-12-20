@@ -139,6 +139,7 @@ export function DigitalTypeCards({ value, onChange }: { value: string; onChange:
 }
 
 export function DigitalProductBasics({ d, set }: any) {
+  const [showLicenseMatrix, setShowLicenseMatrix] = useState(false);
   return (
             <div className="space-y-4 max-w-[560px]">
               <Field label="Заголовок (5–100 символов)" required>
@@ -190,18 +191,24 @@ export function DigitalProductBasics({ d, set }: any) {
               )}
               {d.type && (digitalFormatByType[d.type as DigitalProductType]?.licenseTypes || []).length > 1 && (
                 <div className="rounded-xl border border-line-soft bg-surface p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">💰 Варианты цены</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {["personal", "commercial", "extended"].map((license) => (
-                      <Field key={license} label={`${LICENSE_LABELS[license as LicenseType]}`}>
-                        <input className="field" type="number" inputMode="numeric" min={0} max={1000000}
-                          value={d.priceVariants?.[license as keyof typeof d.priceVariants] ?? ""}
-                          onChange={(e) => set("priceVariants", { ...d.priceVariants, [license]: Number(e.target.value) || undefined })}
-                          placeholder="Не задано" />
-                      </Field>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-ink-soft mt-2">Укажите разные цены для каждой лицензии. Если поле пустое — используется базовая цена.</p>
+                  <button type="button" onClick={() => setShowLicenseMatrix((v) => !v)}
+                    className="w-full flex items-center justify-between text-[12px] font-bold text-ink cursor-pointer min-h-[44px]">
+                    <span>💰 Дополнительные лицензии и цены</span>
+                    <span className="text-ink-mute">{showLicenseMatrix ? "▾" : "▸"}</span>
+                  </button>
+                  <p className="text-[11px] text-ink-soft mt-1">Базовая цена для «{LICENSE_LABELS[d.licenseType as LicenseType]}» задана выше. Указывайте цены других лицензий, только если продаёте их.</p>
+                  {showLicenseMatrix && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                      {(digitalFormatByType[d.type as DigitalProductType]?.licenseTypes || []).filter((l) => l !== d.licenseType).map((license) => (
+                        <Field key={license} label={LICENSE_LABELS[license as LicenseType]}>
+                          <input className="field" type="number" inputMode="numeric" min={0} max={1000000}
+                            value={d.priceVariants?.[license as keyof typeof d.priceVariants] ?? ""}
+                            onChange={(e) => set("priceVariants", { ...d.priceVariants, [license]: Number(e.target.value) || undefined })}
+                            placeholder="Не продаётся" />
+                        </Field>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               {(d.type === "prompt" || d.type === "agent") && (
