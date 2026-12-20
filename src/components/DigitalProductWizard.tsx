@@ -165,26 +165,6 @@ export function DigitalProductBasics({ d, set }: any) {
               <Field label="Версия (major.minor)">
                 <input className="field" value={d.version} onChange={(e) => set("version", e.target.value)} placeholder="1.0" pattern="\d+\.\d+" />
               </Field>
-              {d.type && digitalFormatByType[d.type as DigitalProductType]?.containerType && (
-                <div className="rounded-xl border border-line-soft bg-surface p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">📦 Контейнер доставки</p>
-                  {(() => {
-                    const ct = digitalFormatByType[d.type as DigitalProductType].containerType;
-                    const meta = CONTAINER_META[ct];
-                    if (!meta) return null;
-                    return (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[18px]">{meta.icon}</span>
-                          <span className="font-semibold text-[14px]">{meta.label}</span>
-                        </div>
-                        <p className="text-[12px] text-ink-soft"><strong>Вы загружаете:</strong> {meta.sellerUploads}</p>
-                        <p className="text-[12px] text-ink-soft"><strong>Покупатель получает:</strong> {meta.buyerReceives}</p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
               {d.type && digitalFormatByType[d.type as DigitalProductType]?.deliveryLimits && (
                 <div className="rounded-xl border border-line-soft bg-surface p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">🚚 Условия доставки</p>
@@ -222,29 +202,6 @@ export function DigitalProductBasics({ d, set }: any) {
                     ))}
                   </div>
                   <p className="text-[11px] text-ink-soft mt-2">Укажите разные цены для каждой лицензии. Если поле пустое — используется базовая цена.</p>
-                </div>
-              )}
-              {d.type && digitalFormatByType[d.type as DigitalProductType]?.deliveryLimits && (
-                <div className="rounded-xl border border-line-soft bg-surface p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">🚚 Условия доставки</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Field label="Лимит скачиваний">
-                      <select className="field" value={d.deliveryConfig?.maxDownloads ?? digitalFormatByType[d.type as DigitalProductType].deliveryLimits.maxDownloads}
-                        onChange={(e) => set("deliveryConfig", { ...d.deliveryConfig, maxDownloads: Number(e.target.value) })}>
-                        <option value={-1}>Безлимит</option>
-                        {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n} скачиваний</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Срок жизни ссылки">
-                      <select className="field" value={d.deliveryConfig?.linkLifetime ?? digitalFormatByType[d.type as DigitalProductType].deliveryLimits.linkLifetime}
-                        onChange={(e) => set("deliveryConfig", { ...d.deliveryConfig, linkLifetime: e.target.value })}>
-                        {["24h", "7d", "30d", "lifetime"].map((v) => (
-                          <option key={v} value={v}>{v === "lifetime" ? "Бессрочно" : v === "24h" ? "24 часа" : v === "7d" ? "7 дней" : "30 дней"}</option>
-                        ))}
-                      </select>
-                    </Field>
-                  </div>
-                  <p className="text-[11px] text-ink-soft mt-2">Покупатель сможет скачать товар ограниченное число раз в течение указанного срока.</p>
                 </div>
               )}
               {(d.type === "prompt" || d.type === "agent") && (
@@ -901,7 +858,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
           <div className="flex gap-6 items-start">
             <div className="flex-1 min-w-0">
-          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => { set("type", t); set("containerType", digitalFormatByType[t].containerType); set("deliveryConfig", { ...digitalFormatByType[t].deliveryLimits }); set("deliveryConfig", { ...digitalFormatByType[t].deliveryLimits }); set("previewMode", digitalFormatByType[t].defaultPreviewMode as Draft["previewMode"]); }} />}
+          {step === 1 && <DigitalTypeCards value={d.type} onChange={(t) => { set("type", t); set("containerType", digitalFormatByType[t].containerType); set("deliveryConfig", { ...digitalFormatByType[t].deliveryLimits }); set("previewMode", digitalFormatByType[t].defaultPreviewMode as Draft["previewMode"]); }} />}
 
           {step === 2 && <DigitalProductBasics d={d} set={set} />}
 
