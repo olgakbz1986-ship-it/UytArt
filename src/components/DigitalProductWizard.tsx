@@ -253,17 +253,17 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     const ext = (f.name.split(".").pop() || "").toLowerCase();
     const previewKinds = Object.keys(PREVIEW_FILE_FORMATS) as Array<keyof typeof PREVIEW_FILE_FORMATS>;
     const kind = previewKinds.find((candidate) => PREVIEW_FILE_FORMATS[candidate].includes(ext));
-    if (!kind || !previewConfig?.previewModes.includes(kind)) {
-      const allowed = previewConfig ? previewExtensionsForModes(previewConfig.previewModes) : [];
+    if (kind !== "image") {
+      const allowed = ["png", "jpg", "jpeg", "webp"];
       alert(`Этот формат нельзя использовать для превью товара «${d.type || "не выбран"}». Разрешены: ${allowed.join(", ") || "сначала выберите тип товара"}.`);
       return;
     }
     setBusy(true);
     try {
-      const uploadFile = kind === "image" ? await makeWatermarkedFile(f) : f;
+      const uploadFile = await makeWatermarkedFile(f);
       const previewUrl = await uploadDigitalAsset("preview", uploadFile, d.type as DigitalProductType);
       set("previewUrl", previewUrl);
-      set("previewMode", kind === "3d" ? "3d" : kind);
+      set("previewMode", "image");
       set("previewName", f.name);
     } catch (error) {
       alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить превью.");
@@ -296,36 +296,27 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 </label>
               </div>
               <div className="rounded-2xl border border-line-soft p-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Превью (публичное)</p>
-                <p className="text-[12px] text-ink-mute mb-3">Картинка (png/jpg), видео (mp4/webm) или ссылка на демо. Водяной знак Quantiform наносится автоматически для картинок.</p>
+                <p className="font-bold text-[13.5px] text-ink mb-1">Обложка (публичная)</p>
+                <p className="text-[12px] text-ink-mute mb-3">Обложка товара (png/jpg/webp). Водяной знак Quantiform наносится автоматически. Для 3D/аудио/книг живое превью строится из файла продукта ниже.</p>
                 <div className="flex items-center gap-4 flex-wrap">
                   <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px]">
                     <span className="text-[22px]">🖼️</span>
-                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать файл (png/jpg/mp4/webm)…"}</span>
-                    <input type="file" accept={d.type ? previewExtensionsForModes(previewConfig?.previewModes || []).map((format) => `.${format}`).join(",") : undefined} className="hidden"
+                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать обложку (png/jpg/webp)…"}</span>
+                    <input type="file" accept=".png,.jpg,.jpeg,.webp" className="hidden"
                       onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
                   </label>
-                  <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <input
-                      className="field flex-1"
-                      placeholder="https://demo.example.com"
-                      value={d.previewMode === "demo" ? d.previewUrl : ""}
-                      onChange={(e) => setDemoUrl(e.target.value)}
-                    />
-                    <span className="text-[11px] text-ink-mute">демо</span>
-                  </div>
-              {/* Живой предпросмотр файла продукта (этап 13D) */}
-              {d.fileUrl && d.type && (() => {
-                const catalog = digitalCatalog;
-                const vKind: ViewerKind = (catalog.types as any)[d.type]?.viewerKind || "image";
-                return (
-                  <div className="mt-3 space-y-2">
-                    <DigitalViewer kind={vKind} url={d.fileUrl} compact />
-                    <button type="button" onClick={() => { setPreviewModalKind(vKind); setPreviewModalUrl(d.fileUrl); setPreviewModalOpen(true); }}
-                      className="text-xs text-accent hover:underline">Развернуть</button>
-                  </div>
-                );
-              })()}
+                  {previewConfig?.previewModes.includes("demo") && (
+                    <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                      <input
+                        className="field flex-1"
+                        placeholder="https://demo.example.com"
+                        value={d.previewMode === "demo" ? d.previewUrl : ""}
+                        onChange={(e) => setDemoUrl(e.target.value)}
+                      />
+                      <span className="text-[11px] text-ink-mute">демо</span>
+                    </div>
+                  )}
+
                   {d.previewUrl && (
                     d.previewMode === "video" ? (
                       <video src={d.previewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
@@ -372,11 +363,18 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/10</p>
                 </div>
               </div>
-                {d.previewMode === "3d" && d.previewUrl && (
-                  <div className="mt-3 w-full h-[200px] rounded-xl border border-line-soft overflow-hidden">
-                    <Model3DViewer url={d.previewUrl} className="w-full h-full" />
-                  </div>
-                )}
+          {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview && (
+            <div className="rounded-2xl border border-line-soft overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2 border-b border-line-soft bg-surface">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute">Живое превью из файла продукта</p>
+                <button type="button" onClick={() => { const vk = (digitalCatalog.types as any)[d.type]?.viewerKind || "image"; setPreviewModalKind(vk); setPreviewModalUrl(d.fileUrl); setPreviewModalOpen(true); }}
+                  className="text-xs text-accent hover:underline">Развернуть</button>
+              </div>
+              <div className="w-full h-[320px]">
+                <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.fileUrl} filename={d.fileName} />
+              </div>
+            </div>
+          )}
 
           {showTypeFields && d.type === "prompt" && (
             <div className="space-y-4 max-w-[560px]">
