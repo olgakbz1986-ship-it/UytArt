@@ -17,3 +17,7 @@ fix-*.cjs
 *.bak-*
 *.backup
 ~*
+
+# Runtime-артефакты загрузок (dev): превью и файлы товаров создаются сервером, не исходники
+public/previews/
+server/uploads/
