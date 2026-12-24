@@ -22,7 +22,7 @@ const DIGITAL_LIMITS = require("./digital-formats.cjs").limits;
    и номера карт в логи не попадают никогда. */
 const log = require("./logger.cjs");
 /* Пункт Е: серверный стоп-лист запрещённых товаров (validateProhibitedGoods) */
-const { validateProhibitedGoods } = require("./validators.cjs");
+const { validateProhibitedGoods, validate, SELLER_PROFILE_PATCH } = require("./validators.cjs");
 
 const PORT = process.env.PORT || 8787;
 /* Секрет стабилен между перезапусками только если задан JWT_SECRET в .env
@@ -49,8 +49,21 @@ if (process.env.DATABASE_URL) {
     mode: "postgres (Yandex)",
     byEmail: async (e) => (await pool.query("select * from users where email=$1", [e])).rows[0] || null,
     byId: async (id) => (await pool.query("select * from users where id=$1", [id])).rows[0] || null,
-    create: async (u) => { await pool.query("insert into users (id,email,password_hash,name,phone,role,legal_type,tier,avatar_url,email_confirmed,confirm_token,confirm_expires) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)", [u.id,u.email,u.password_hash,u.name,u.phone,u.role,u.legal_type,u.tier,u.avatar_url,u.email_confirmed,u.confirm_token,u.confirm_expires]); return u; },
-    update: async (id, p) => (await pool.query("update users set name=coalesce($2,name), phone=coalesce($3,phone), email_confirmed=coalesce($4,email_confirmed), confirm_token=coalesce($5,confirm_token), confirm_expires=coalesce($6,confirm_expires), updated_at=now() where id=$1 returning *", [id, p.name ?? null, p.phone ?? null, p.email_confirmed ?? null, p.confirm_token ?? null, p.confirm_expires ?? null])).rows[0],
+    create: async (u) => {
+      await pool.query(
+        "insert into users (id,email,password_hash,name,phone,role,legal_type,tier,avatar_url,email_confirmed,confirm_token,confirm_expires,legal_info,seller_profile) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb)",
+        [u.id,u.email,u.password_hash,u.name,u.phone,u.role,u.legal_type,u.tier,u.avatar_url,u.email_confirmed,u.confirm_token,u.confirm_expires,u.legal_info == null ? null : JSON.stringify(u.legal_info),JSON.stringify(u.seller_profile ?? {})]
+      );
+      return u;
+    },
+    update: async (id, p) => {
+      const hasSellerProfile = Object.prototype.hasOwnProperty.call(p, "seller_profile");
+      const hasLegalInfo = Object.prototype.hasOwnProperty.call(p, "legal_info");
+      return (await pool.query(
+        "update users set name=coalesce($2,name), phone=coalesce($3,phone), password_hash=coalesce($4,password_hash), role=coalesce($5,role), legal_type=coalesce($6,legal_type), email_confirmed=coalesce($7,email_confirmed), confirm_token=coalesce($8,confirm_token), confirm_expires=coalesce($9,confirm_expires), seller_profile=case when $10 then $11::jsonb else seller_profile end, legal_info=case when $12 then $13::jsonb else legal_info end, updated_at=now() where id=$1 returning *",
+        [id, p.name ?? null, p.phone ?? null, p.password_hash ?? null, p.role ?? null, p.legal_type ?? null, p.email_confirmed ?? null, p.confirm_token ?? null, p.confirm_expires ?? null, hasSellerProfile, hasSellerProfile ? JSON.stringify(p.seller_profile ?? {}) : null, hasLegalInfo, hasLegalInfo && p.legal_info != null ? JSON.stringify(p.legal_info) : null]
+      )).rows[0];
+    },
     confirm: async (t) => (await pool.query("update users set email_confirmed=true, confirm_token=null, confirm_expires=null where confirm_token=$1 and confirm_expires > now() returning id", [t])).rowCount > 0,
     allUsers: async () => (await pool.query("select id,email,name,phone,role,tier,created_at from users order by created_at desc limit 500")).rows,
     allOrders: async () => (await pool.query("select * from market_orders order by created_at desc limit 300")).rows,
@@ -248,7 +261,7 @@ async function resolveSession(req, res) {
 /* Общий контекст для тарифного модуля (ЭТАП 1): tariffView доступен
    маршрутам авторизации, а serverCheckLimit — потребляющим операциям.
    cfg — единый источник секретов/настройки (БЛОК 1, Пункт 1.1). */
-const tariffsCtx = { guard: null, db: null, cfg };
+const tariffsCtx = { guard: null, db: null, cfg, repo };
 const profileOf = (r) => ({ id: r.id, email: r.email, name: r.name, phone: r.phone, role: r.role, legal_type: r.legal_type, tier: r.tier, avatar_url: r.avatar_url });
 async function guard(req, res, next) {
   const uid = await resolveSession(req, res);
@@ -370,6 +383,20 @@ const legal_info = role === "seller" ? {
   kpp: String(rawLi.kpp || "").replace(/\D/g, "").slice(0, 9),
   bankDetails: String(rawLi.bankDetails || "").trim().slice(0, 300),
 } : null;
+
+/* Анкета продавца: сохраняем только поля из утверждённого allowlist. */
+let seller_profile = null;
+if (role === "seller" && req.body.sellerProfile != null) {
+  const parsedProfile = validate(SELLER_PROFILE_PATCH, req.body.sellerProfile);
+  if (!parsedProfile.ok) {
+    return res.status(400).json({
+      error: "invalid_seller_profile",
+      errors: parsedProfile.errors,
+    });
+  }
+  const { legalType: _legalType, ...safeProfile } = parsedProfile.data;
+  seller_profile = safeProfile;
+}
 const token = crypto.randomUUID();
     const exp = db.mode.startsWith("postgres") ? new Date(Date.now() + DAY) : Date.now() + DAY;
     /* Итерация два, Пункт А: реестр согласий с фиксацией версий. Клиент передаёт
@@ -390,9 +417,10 @@ const token = crypto.randomUUID();
         confirm_token: token,
         confirm_expires: exp,
         ...(legal_info ? { legal_info } : {}),
+        ...(seller_profile ? { seller_profile } : {}),
       }) || existingU;
     } else {
-      newUser = await db.create({ id: crypto.randomUUID(), email, password_hash: await bcrypt.hash(password, 10), name, phone: "", role, legal_type: legalType, tier: "free", avatar_url: null, email_confirmed: !db.mode.startsWith("postgres"), confirm_token: token, confirm_expires: exp, ...(consents.length ? { consents } : {}), ...(legal_info ? { legal_info } : {}) });
+      newUser = await db.create({ id: crypto.randomUUID(), email, password_hash: await bcrypt.hash(password, 10), name, phone: "", role, legal_type: legalType, tier: "free", avatar_url: null, email_confirmed: !db.mode.startsWith("postgres"), confirm_token: token, confirm_expires: exp, ...(consents.length ? { consents } : {}), ...(legal_info ? { legal_info } : {}), ...(role === "seller" ? { seller_profile: seller_profile || {} } : {}) });
     }
     const dev = await sendConfirm(email, name, token);
     /* ИСПРАВЛЕНИЕ «РЕГИСТРАЦИЯ ПРОШЛА — НЕ ПУСКАЕТ»: регистрация сразу
@@ -580,37 +608,9 @@ app.get("/api/auth/me", softGate, async (req, res) => {
   try { tariff = await tariffsCtx.tariffView(req.userId); } catch (e) { console.error("[ME TARIFF]", e); }
   res.json({ ok: true, profile: profileOf(u), tariff });
 });
-/* Серверное хранение профиля продавца (канал «кабинет ↔ база»):
-   анкета, внесённая при регистрации, доступна из кабинета на любом
-   устройстве. Храним в записи пользователя как seller_profile. */
-const sanitizeSellerProfile = (raw) => {
-  if (!raw || typeof raw !== "object") return null;
-  const out = {};
-  for (const [k, max] of [["shopName",120],["contactName",120],["phone",30],["city",80],["masterName",120],["yearsExperience",10],["achievements",500],["businessStory",2000]]) {
-    if (raw[k] !== undefined && raw[k] !== null) out[k] = String(raw[k]).trim().slice(0, max);
-  }
-  if (raw.isMaster !== undefined) out.isMaster = !!raw.isMaster;
-  if (raw.acceptsCustomOrders !== undefined) out.acceptsCustomOrders = !!raw.acceptsCustomOrders;
-  return Object.keys(out).length ? out : null;
-};
-
-app.get("/api/seller/profile", guard, async (req, res) => {
-  try {
-    const u = (typeof db.byId === "function" ? await db.byId(req.userId) : null) || await db.update(req.userId, {});
-    res.json({ ok: true, profile: u?.seller_profile || null, legal_info: u?.legal_info || null });
-  } catch (e) { res.status(500).json({ error: "server", message: String(e && e.message || e) }); }
-});
-
-app.patch("/api/seller/profile", guard, async (req, res) => {
-  try {
-    const patch = sanitizeSellerProfile(req.body);
-    if (!patch) return res.status(400).json({ error: "no_fields" });
-    const cur = (typeof db.byId === "function" ? await db.byId(req.userId) : null) || await db.update(req.userId, {});
-    const merged = { ...(cur?.seller_profile || {}), ...patch };
-    const u = await db.update(req.userId, { seller_profile: merged });
-    res.json({ ok: true, profile: u?.seller_profile || merged });
-  } catch (e) { res.status(500).json({ error: "server", message: String(e && e.message || e) }); }
-});
+/* Маршруты серверного хранения профиля и реквизитов продавца. */
+require("./seller-profile.cjs").mount(app, { guard, db, tariffs: tariffsCtx });
+require("./seller-public.cjs").mount(app, { repo });
 
 app.patch("/api/profile", guard, async (req, res) => {
   const u = await db.update(req.userId, { name: req.body.name !== undefined ? String(req.body.name).trim() : undefined, phone: req.body.phone !== undefined ? String(req.body.phone).trim() : undefined });
@@ -2128,7 +2128,7 @@ app.get("/api/seller/cohorts", guard, async (req, res) => {
         retention: [c.w1.size, c.w2.size, c.w3.size].map((n) => (size ? Math.round((n / size) * 100) : 0)) };
     });
     res.json({ ok: true, cohorts });
-  } catch (e) { res.status(500).json({ ok: false, error: "cohorts_failed" }); }
+  } catch { res.status(500).json({ ok: false, error: "cohorts_failed" }); }
 });
 app.get("/api/purchases/status", guard, async (req, res) => {
   try {

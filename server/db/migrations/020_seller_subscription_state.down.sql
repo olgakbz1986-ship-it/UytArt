@@ -1,0 +1,1 @@
+-- ВНИМАНИЕ: откат удаляет оплаченные периоды подписок и сведения о пакетах.\nDROP TABLE IF EXISTS seller_subscription_state;\n

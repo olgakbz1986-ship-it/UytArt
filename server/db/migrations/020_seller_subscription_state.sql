@@ -1,0 +1,1 @@
+-- 020: постоянное состояние оплаченных подписок и пакетов продавцов.\nCREATE TABLE IF NOT EXISTS seller_subscription_state (\n  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,\n  state JSONB NOT NULL DEFAULT '{}'::jsonb,\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n

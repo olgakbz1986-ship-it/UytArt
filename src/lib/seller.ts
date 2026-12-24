@@ -2,8 +2,6 @@ import { create } from "zustand";
 import { validateINN } from "./inn";
 import { persist } from "zustand/middleware";
 import { api } from "./api";
-/* БЛОК 3 §3.1: токен платёжного метода ЮKassa (виджет-iframe на клиенте) */
-import { getPaymentMethodToken, clearPaymentMethodToken } from "./yookassa";
 import { applyServerTariff } from "./tariff";
 /* Единое тарифное ядро (shared/tariffs/core.mjs) — единственный источник
    истинных числовых таблиц комиссий/цен/взносов для клиента и сервера. */
@@ -368,6 +366,7 @@ ogrn: string;
   acceptsCustomOrders: boolean;
   productionGallery: string[];
   videoTourUrl: string;
+  deliverySettings?: ShopDeliverySettings;
   submittedAt: string;
 
   /* РЕЕСТР ПРОФИЛЕЙ: id аккаунта -> профиль продавца.
@@ -375,7 +374,8 @@ ogrn: string;
   profilesByAccount: Record<string, SellerProfile>;
 
   setLegalType: (t: SellerLegalType) => void;
-  setInfo: (patch: Partial<Pick<SellerRegState, "shopName" | "contactName" | "email" | "phone" | "city" | "shopGeoMode" | "shopGeoCities" | "inn" | "ogrn" | "kpp" | "bankAccount" | "directorTitle" | "legalName" | "legalAddress" | "masterName" | "yearsExperience" | "businessStory" | "achievements" | "shopLogo" | "masterAvatar" | "isMaster" | "acceptsCustomOrders" | "productionGallery" | "videoTourUrl" | "submittedAt">>) => void;
+  setInfo: (patch: Partial<Pick<SellerRegState, "shopName" | "contactName" | "email" | "phone" | "city" | "shopGeoMode" | "shopGeoCities" | "inn" | "ogrn" | "kpp" | "bankAccount" | "directorTitle" | "legalName" | "legalAddress" | "masterName" | "yearsExperience" | "businessStory" | "achievements" | "shopLogo" | "masterAvatar" | "isMaster" | "acceptsCustomOrders" | "productionGallery" | "videoTourUrl" | "deliverySettings" | "submittedAt">>) => void;
+  setLocalInfo: (patch: Parameters<SellerRegState["setInfo"]>[0]) => void;
   toggleCategory: (slug: string) => void;
   backToStep1: () => void;
   toDocs: () => void;
@@ -387,9 +387,7 @@ ogrn: string;
   retryDocuments: () => void;
   /* §1.4: оплата разового взноса — реальный платёж; возвращает результат,
      статус «active» выставляется только при успешной оплате на сервере */
-  payFee: (method: string) => Promise<{ ok: boolean; offline?: boolean; error?: string; paymentId?: string; receipt?: any   /* Настройки доставки */
-  deliverySettings?: ShopDeliverySettings;
-}>;
+  payFee: (method: string) => Promise<{ ok: boolean; offline?: boolean; error?: string; paymentId?: string; receipt?: any }>;
   resetFlow: () => void;
   /* Загрузить в активный стор профиль аккаунта uid (при входе/переключении) */
   loadProfile: (uid: string) => void;
@@ -398,14 +396,23 @@ ogrn: string;
   /* Сброс при выходе (чтобы следующий пользователь не увидел чужой кабинет) */
   clearActive: () => void;
   /* Изменить юридические реквизиты с записью в аудит-лог и статусом перепроверки */
-  updateLegalFields: (uid: string, patch: Partial<Pick<SellerProfile, "inn" | "ogrn" | "legalName" | "legalAddress" | "production_region" | "production_city" | "legalType">>, reason: string) => { ok: boolean; error?: string };
+  updateLegalFields: (uid: string, patch: Partial<Pick<SellerProfile, "inn" | "ogrn" | "legalName" | "legalAddress" | "production_region" | "production_city" | "legalType">>, reason: string) => Promise<{ ok: boolean; error?: string }>;
   /* Прочитать историю изменений реквизитов аккаунта */
   getAuditLog: (uid: string) => AuditEntry[];
   /* Сменить правовую форму аккаунта с предпросмотром последствий и аудит-логом */
-  changeLegalType: (uid: string, newType: SellerLegalType, oldPlanId: string) => { ok: boolean; error?: string; preview?: LegalTypePreview };
+  changeLegalType: (uid: string, newType: SellerLegalType, oldPlanId: string) => Promise<{ ok: boolean; error?: string; preview?: LegalTypePreview }>;
 }
 
 let profileSyncTimer: any = null;
+const sellerProfileRevisions = new Map<string, number>();
+
+const markSellerProfileChanged = (uid: string) => {
+  if (!uid) return;
+  sellerProfileRevisions.set(uid, (sellerProfileRevisions.get(uid) || 0) + 1);
+};
+
+const getSellerProfileRevision = (uid: string) =>
+  sellerProfileRevisions.get(uid) || 0;
 const slugify = (s: string) => s.trim().toLowerCase().replace(/[^a-zа-я0-9]+/gi, "-").replace(/^-+|-+$/g, "") || "master";
 
 export const useSellerReg = create<SellerRegState>()(
@@ -455,10 +462,16 @@ export const useSellerReg = create<SellerRegState>()(
         const uid = activeUserId();
         if (uid) get().saveProfile(uid);
       },
-      toggleCategory: (slug) =>
+      setLocalInfo: (patch) => {
+        set(patch as Partial<SellerRegState>);
+      },
+      toggleCategory: (slug) => {
         set((s) => ({
           categories: s.categories.includes(slug) ? s.categories.filter((c) => c !== slug) : [...s.categories, slug],
-        })),
+        }));
+        const uid = activeUserId();
+        if (uid) get().saveProfile(uid);
+      },
       backToStep1: () => set({ status: "inactive", docs: {} }),
       toDocs: () => set({ status: "docs", docs: {} }),
       addDoc: (key, fileName, size) =>
@@ -480,67 +493,51 @@ export const useSellerReg = create<SellerRegState>()(
         }),
       retryDocuments: () => set({ status: "docs", docs: {} }),
       payFee: (method) => {
-        /* §1.2: комиссия профиля пересчитывается ИЗ МАТРИЦЫ по текущему
-           тарифу, а не берётся как базовая ставка типа юрлица навсегда. */
         const s = get();
         const info = sellerTypeInfo(s.legalType);
         const uid = activeUserId();
-        const planId = uid ? useSellerAccount.getState().getPlan(uid, s.legalType || "self_employed") : "free";
-        const matrixRate = getCommissionRate(s.legalType, planId);
-        set({
-          status: "payment" as const,
-          payMethod: method,
-          commissionRate: matrixRate,
-        });
-        /* ЭТАП 1 (§1.4): реальная оплата разового взноса 5/10/15 тыс. ₽.
-           Регистрация переходит в «active» ТОЛЬКО после успешного платежа,
-           подтверждённого сервером (платёжный провайдер → журнал → чек). */
+        if (!api || !uid) return Promise.resolve({ ok: false, error: "auth_required" });
         const fee = info?.fee ?? 0;
-        if (!api || !uid || fee <= 0) {
-          /* Офлайн-демо без сервера: локальный режим сохранён */
-          set((st) => ({
-            status: "active" as const,
-            submittedAt: new Date().toISOString(),
-            slug: slugify(st.shopName),
-            production_city: (st.city || "").trim(), production_region: (st.city || "").trim(),
-          }));
-          const uid2 = activeUserId();
-          if (uid2) get().saveProfile(uid2);
-          return Promise.resolve({ ok: true, offline: true } as any);
-        }
-        /* БЛОК 3 §3.1: для оплаты картой получаем payment_method_token из
-           виджета ЮKassa (iframe на стороне клиента). Номер карты, CVV и срок
-           действия в наши поля НЕ вводятся и на наш сервер НЕ попадают. */
-        return (method === "card" ? getPaymentMethodToken() : Promise.resolve(null))
-          .then((pmToken) => api.createFeePayment(s.legalType as string, method === "card" ? "card" : method, planId, pmToken))
-          .then(async (r) => {
+        if (fee <= 0) return Promise.resolve({ ok: false, error: "fee_unavailable" });
+
+        const planId = useSellerAccount.getState().getPlan(uid, s.legalType || "self_employed");
+        const matrixRate = getCommissionRate(s.legalType, planId);
+        set({ status: "payment", payMethod: method, commissionRate: matrixRate });
+
+        return api.createFeePayment(
+          s.legalType as string,
+          method,
+          planId
+        ).then(async (r) => {
             if (!r || !r.ok || !r.payment) {
               set({ status: "payment", rejectionReason: "Платёж не создан: сервис оплаты недоступен" });
               return { ok: false, error: (r && r.error) || "provider_unavailable" };
             }
+
             const pid = r.payment.id;
-            clearPaymentMethodToken(); /* токен одноразовый — чистим после создания платежа */
-            /* В проде клиент редиректится на confirmation_url и ждёт webhook;
-               здесь — опрос статуса платежа до success/fail. */
-            const confirmed = await api.confirmFeePayment(pid); /* dev-путь: подтверждение владельцем */
-            if (!confirmed || !confirmed.ok || confirmed.payment?.status !== "succeeded") {
-              set({ rejectionReason: "Оплата взноса не подтверждена" });
-              return { ok: false, error: "payment_not_confirmed", paymentId: pid };
+            if (r.payment.status === "succeeded") {
+              const st = await api.registrationStatus(s.legalType as string).catch(() => null);
+              if (st?.active) {
+                set((x) => ({
+                  status: "active",
+                  submittedAt: new Date().toISOString(),
+                  payMethod: method,
+                  slug: slugify(x.shopName),
+                  production_city: (x.city || "").trim(),
+                  production_region: (x.city || "").trim(),
+                }));
+                const t = await api.tariff().catch(() => null);
+                if (t?.ok && t.tariff) applyServerTariff(t.tariff);
+                get().saveProfile(uid);
+                return { ok: true, paymentId: pid };
+              }
             }
-            /* Сервер подтвердил успех: активация + синхронизация тарифа/комиссии (§1.2/§1.3) */
-            const st = await api.registrationStatus(s.legalType as string).catch(() => null);
-            set((x) => ({
-              status: st && st.active ? ("active" as const) : ("payment" as const),
-              submittedAt: new Date().toISOString(),
-              payMethod: method,
-              slug: slugify(x.shopName),
-              production_city: (x.city || "").trim(), production_region: (x.city || "").trim(),
-            }));
-            const t = await api.tariff().catch(() => null);
-            if (t && t.ok && t.tariff) applyServerTariff(t.tariff);
-            const uid3 = activeUserId();
-            if (uid3) get().saveProfile(uid3);
-            return { ok: true, paymentId: pid, receipt: (confirmed as any).receipt || null };
+
+            if (r.payment.confirmation_url) {
+              window.location.assign(r.payment.confirmation_url);
+            }
+
+            return { ok: false, error: "payment_pending", paymentId: pid };
           })
           .catch((e) => {
             set({ rejectionReason: "Ошибка оплаты взноса" });
@@ -567,6 +564,7 @@ export const useSellerReg = create<SellerRegState>()(
       },
       saveProfile: (uid) => {
         if (!uid) return;
+        markSellerProfileChanged(uid);
         const s = get();
         const prev = get().profilesByAccount[uid];
         const prof: SellerProfile = {
@@ -578,6 +576,7 @@ export const useSellerReg = create<SellerRegState>()(
           isMaster: s.isMaster, acceptsCustomOrders: s.acceptsCustomOrders, masterName: s.masterName,
           yearsExperience: s.yearsExperience, businessStory: s.businessStory, achievements: s.achievements,
           categories: s.categories, productionGallery: s.productionGallery, videoTourUrl: s.videoTourUrl,
+          deliverySettings: s.deliverySettings,
           docs: s.docs,
           auditLog: prev?.auditLog,
           verificationStatus: prev?.verificationStatus,
@@ -592,19 +591,78 @@ export const useSellerReg = create<SellerRegState>()(
         if (useAppStore.getState().session?.role === "seller") {
           if (profileSyncTimer) clearTimeout(profileSyncTimer);
           profileSyncTimer = setTimeout(() => {
-            const { accountId: _aid, ...body } = prof;
+            const currentSession = useAppStore.getState().session;
+            if (currentSession?.userId !== uid || currentSession?.role !== "seller") return;
+
+            const body = {
+              shopName: prof.shopName,
+              contactName: prof.contactName,
+              phone: prof.phone,
+              city: prof.city,
+              shopLogo: prof.shopLogo,
+              masterAvatar: prof.masterAvatar,
+              slug: prof.slug,
+              production_region: prof.production_region,
+              production_city: prof.production_city,
+              isMaster: prof.isMaster,
+              acceptsCustomOrders: prof.acceptsCustomOrders,
+              masterName: prof.masterName,
+              yearsExperience: prof.yearsExperience,
+              businessStory: prof.businessStory,
+              achievements: prof.achievements,
+              categories: prof.categories,
+              productionGallery: prof.productionGallery,
+              videoTourUrl: prof.videoTourUrl,
+              shopGeoMode: prof.shopGeoMode,
+              shopGeoCities: prof.shopGeoCities,
+              deliverySettings: prof.deliverySettings,
+            };
             api.sellerProfilePatch(body).catch(() => { /* сервер недоступен — синхронизируем в следующий раз */ });
           }, 1000);
         }
       },
       clearActive: () => set({ ...EMPTY_REG }),
-      updateLegalFields: (uid, patch, reason) => {
+      updateLegalFields: async (uid, patch, reason) => {
         if (patch.inn !== undefined) {
           const v = validateINN(patch.inn);
           if (!v.valid) return { ok: false, error: v.error };
         }
         const prof = get().profilesByAccount[uid];
         if (!prof) return { ok: false, error: "Профиль не найден" };
+
+        try {
+          const legalPatch = {
+            ...(patch.inn !== undefined ? { inn: patch.inn } : {}),
+            ...(patch.ogrn !== undefined ? { ogrn: patch.ogrn } : {}),
+            ...(patch.legalName !== undefined ? { legalName: patch.legalName } : {}),
+            ...(patch.legalAddress !== undefined ? { legalAddress: patch.legalAddress } : {}),
+          };
+
+          const profilePatch = patch.production_city !== undefined
+            ? {
+                production_city: patch.production_city,
+                production_region: patch.production_city,
+              }
+            : undefined;
+
+          const result = await api.sellerProfileCompletePatch({
+            ...(profilePatch ? { profile: profilePatch } : {}),
+            ...(Object.keys(legalPatch).length > 0 ? { legalInfo: legalPatch } : {}),
+          });
+
+          if (!result?.ok) {
+            return {
+              ok: false,
+              error: result?.error || "Сервер отклонил сохранение реквизитов",
+            };
+          }
+        } catch (error) {
+          return {
+            ok: false,
+            error: error instanceof Error ? error.message : "Не удалось сохранить реквизиты на сервере",
+          };
+        }
+
         const now = new Date().toISOString();
         const entries: AuditEntry[] = Object.entries(patch).map(([field, newValue]) => ({
           timestamp: now,
@@ -624,15 +682,33 @@ export const useSellerReg = create<SellerRegState>()(
           auditLog: [...(prof.auditLog || []), ...entries],
         };
         set((st) => ({ profilesByAccount: { ...st.profilesByAccount, [uid]: updated } }));
+        markSellerProfileChanged(uid);
         if (uid === activeUserId()) set({ inn: updated.inn, ogrn: updated.ogrn, legalName: updated.legalName, legalAddress: updated.legalAddress, production_region: updated.production_region, production_city: updated.production_city ?? "", legalType: updated.legalType });
         return { ok: true };
       },
       getAuditLog: (uid) => get().profilesByAccount[uid]?.auditLog || [],
-      changeLegalType: (uid, newType, oldPlanId) => {
+      changeLegalType: async (uid, newType, oldPlanId) => {
         const prof = get().profilesByAccount[uid];
         if (!prof) return { ok: false, error: "Профиль не найден" };
         if (prof.legalType === newType) return { ok: false, error: "Такая форма уже указана" };
+
         const preview = previewLegalTypeChange(prof.legalType, oldPlanId, newType);
+
+        try {
+          const result = await api.sellerProfilePatch({ legalType: newType });
+          if (!result?.ok) {
+            return {
+              ok: false,
+              error: result?.error || "Сервер не сохранил новую правовую форму",
+            };
+          }
+        } catch (error) {
+          return {
+            ok: false,
+            error: error instanceof Error ? error.message : "Ошибка сохранения правовой формы",
+          };
+        }
+
         const now = new Date().toISOString();
         const entry: AuditEntry = {
           timestamp: now,
@@ -642,6 +718,7 @@ export const useSellerReg = create<SellerRegState>()(
           reason: "Смена правовой формы",
           status: "pending",
         };
+
         const updated: SellerProfile = {
           ...prof,
           legalType: newType,
@@ -651,8 +728,11 @@ export const useSellerReg = create<SellerRegState>()(
           commissionRate: preview.newCommission,
           auditLog: [...(prof.auditLog || []), entry],
         };
+
         set((st) => ({ profilesByAccount: { ...st.profilesByAccount, [uid]: updated } }));
+        markSellerProfileChanged(uid);
         if (uid === activeUserId()) set({ legalType: newType, docs: {} });
+
         return { ok: true, preview };
       },
     }),
@@ -997,90 +1077,191 @@ export const consumeAiCardGen = (month: string) => useSellerAccount.getState().c
    - при выходе сбрасываем активный профиль, чтобы следующий
      пользователь не увидел чужой кабинет.
    ============================================================ */
-export async function initSellerFromServer(uid: string): Promise<void> {
-  if (!uid) return;
+const sellerInitInFlight = new Map<string, Promise<void>>();
+
+export function initSellerFromServer(uid: string): Promise<void> {
+  if (!uid) return Promise.resolve();
+
+  const existing = sellerInitInFlight.get(uid);
+  if (existing) return existing;
+
+  const task = initSellerFromServerOnce(uid).finally(() => {
+    if (sellerInitInFlight.get(uid) === task) {
+      sellerInitInFlight.delete(uid);
+    }
+  });
+
+  sellerInitInFlight.set(uid, task);
+  return task;
+}
+
+async function initSellerFromServerOnce(uid: string): Promise<void> {
+
   try {
     const sess = useAppStore.getState().session;
-    let shopName = "";
-    let city = "";
-    let slug = "";
-    let inn = "";
-    let ogrn = "";
-    let shopLogo: string | undefined;
-    let legalType: SellerLegalType | null = (sess && sess.sellerType) || null;
-    /* Тип витрины: читается из серверного профиля; дефолт false (магазин) —
-       консервативно: навязывание «мастера» перепродавцу искажало витрины. */
-    let isMaster = false;
+    if (sess?.userId !== uid || sess?.role !== "seller") return;
+
+    const initialRevision = getSellerProfileRevision(uid);
+    const local = useSellerReg.getState().profilesByAccount[uid] || ({} as Partial<SellerProfile>);
+
+    let serverProfile: Record<string, any> = {};
+    let legalInfo: Record<string, any> = {};
+
     try {
       const sp = await api.sellerProfileGet();
-      const p: Record<string, any> = (sp && sp.ok && sp.profile) ? sp.profile : {};
-      const li: Record<string, any> = ((sp as any) && (sp as any).legal_info) || {};
-      shopName = String(p.shopName || p.shop_name || p.name || "");
-      city = String(p.city || "");
-      slug = String(p.slug || "");
-      inn = String(p.inn || li.inn || "");
-      ogrn = String(p.ogrn || li.ogrn || "");
-      shopLogo = p.shopLogo || undefined;
-      const lt = p.legalType || p.legal_type;
-      if (lt === "self_employed" || lt === "ip" || lt === "ooo") legalType = lt;
-      if (typeof p.isMaster === "boolean") isMaster = p.isMaster;
-    } catch { /* сервер без анкеты — не фатально */ }
+      if (sp && sp.ok && sp.profile && typeof sp.profile === "object") {
+        serverProfile = sp.profile;
+      }
+      legalInfo = ((sp as any)?.legal_info && typeof (sp as any).legal_info === "object")
+        ? (sp as any).legal_info
+        : {};
+    } catch {
+      /* Сервер временно недоступен — используем локальные данные. */
+    }
+
+    const p = serverProfile;
+
+    const textValue = (key: keyof SellerProfile, fallback = ""): any => {
+      const remote = p[key as string];
+      if (remote !== undefined && remote !== null && String(remote).trim() !== "") return remote;
+      const cached = local[key];
+      if (cached !== undefined && cached !== null && String(cached).trim() !== "") return cached;
+      return fallback;
+    };
+
+    const arrayValue = (key: keyof SellerProfile): any[] => {
+      const remote = p[key as string];
+      if (Array.isArray(remote) && remote.length) return remote;
+      const cached = local[key];
+      return Array.isArray(cached) ? cached : [];
+    };
+
+    const validLegalType = (value: any): SellerLegalType | null =>
+      value === "self_employed" || value === "ip" || value === "ooo" ? value : null;
+
+    const legalType =
+      validLegalType(p.legalType || p.legal_type) ||
+      validLegalType(local.legalType) ||
+      validLegalType(sess?.sellerType) ||
+      "self_employed";
+
+    let shopName = String(textValue("shopName", ""));
+    let city = String(textValue("city", ""));
+    let slug = String(textValue("slug", ""));
+    let shopLogo = textValue("shopLogo", undefined);
+
     if (!shopName) {
       try {
         const r = await fetch("/api/shops", { credentials: "include" }).then((x) => x.json());
         const arr: any[] = Array.isArray(r) ? r : ((r && (r.shops || r.items)) || []);
-        const shop = arr.find((x) => String(x.id) === String(uid) || String(x.owner_id || x.user_id || x.userId || "") === String(uid));
+        const shop = arr.find((x) =>
+          String(x.id) === String(uid) ||
+          String(x.owner_id || x.user_id || x.userId || "") === String(uid)
+        );
         if (shop) {
           shopName = String(shop.name || "");
           city = city || String(shop.city || shop.sellerCity || "");
           slug = slug || String(shop.slug || "");
           shopLogo = shopLogo || shop.avatar_url || shop.avatarUrl || undefined;
         }
-      } catch { /* сервер недоступен */ }
+      } catch {
+        /* Каталог магазинов недоступен — продолжаем с имеющимися данными. */
+      }
     }
-    if (!legalType) legalType = "self_employed";
-    const prof: SellerProfile = {
-      accountId: uid, status: "active", legalType, shopName,
-      contactName: (sess && sess.name) || "", email: (sess && sess.email) || "",
-      phone: (sess && sess.phone) || "", city, inn, ogrn, legalName: "", legalAddress: "",
-      shopLogo, slug, production_region: city, production_city: city,
-      commissionRate: getCommissionRate(legalType, "free"),
-      submittedAt: new Date().toISOString(), isMaster, acceptsCustomOrders: true,
-      masterName: "", yearsExperience: "", businessStory: "", achievements: "",
-      categories: [], productionGallery: [], videoTourUrl: "", docs: {},
-    };
-    useSellerReg.setState((st) => ({ profilesByAccount: { ...st.profilesByAccount, [uid]: prof } }));
-    useSellerReg.getState().loadProfile(uid);
-    const { accountId: _aid2, ...syncBody } = prof;
-    api.sellerProfilePatch(syncBody).catch(() => { /* noop */ });
-  } catch { /* noop */ }
-}
 
-let lastSyncedUid = "";
+    const prof: SellerProfile = {
+      ...local,
+      ...p,
+      accountId: uid,
+      status: p.status || local.status || "active",
+      legalType,
+      shopName,
+      contactName: String(textValue("contactName", sess?.name || "")),
+      email: String(textValue("email", sess?.email || "")),
+      phone: String(textValue("phone", sess?.phone || "")),
+      city,
+      inn: String(p.inn || legalInfo.inn || local.inn || ""),
+      kpp: String(p.kpp || legalInfo.kpp || local.kpp || ""),
+      ogrn: String(p.ogrn || legalInfo.ogrn || local.ogrn || ""),
+      bankAccount: String(p.bankAccount || legalInfo.bankAccount || legalInfo.bankDetails || local.bankAccount || ""),
+      legalName: String(p.legalName || legalInfo.legalName || local.legalName || ""),
+      legalAddress: String(p.legalAddress || legalInfo.legalAddress || local.legalAddress || ""),
+      shopLogo,
+      masterAvatar: textValue("masterAvatar", undefined),
+      slug,
+      production_region: String(textValue("production_region", city)),
+      production_city: String(textValue("production_city", city)),
+      commissionRate: Number(p.commissionRate ?? local.commissionRate ?? getCommissionRate(legalType, "free")),
+      submittedAt: String(textValue("submittedAt", new Date().toISOString())),
+      isMaster: typeof p.isMaster === "boolean" ? p.isMaster : (local.isMaster ?? false),
+      acceptsCustomOrders: typeof p.acceptsCustomOrders === "boolean"
+        ? p.acceptsCustomOrders
+        : (local.acceptsCustomOrders ?? true),
+      masterName: String(textValue("masterName")),
+      yearsExperience: String(textValue("yearsExperience")),
+      businessStory: String(textValue("businessStory")),
+      achievements: String(textValue("achievements")),
+      categories: arrayValue("categories"),
+      productionGallery: arrayValue("productionGallery"),
+      videoTourUrl: String(textValue("videoTourUrl")),
+      docs: p.docs && typeof p.docs === "object" ? p.docs : (local.docs || {}),
+      auditLog: Array.isArray(p.auditLog) ? p.auditLog : (local.auditLog || []),
+      verificationStatus: p.verificationStatus || local.verificationStatus,
+      innValid: typeof p.innValid === "boolean" ? p.innValid : local.innValid,
+      dataSource: p.dataSource || local.dataSource,
+      changeReason: p.changeReason || local.changeReason,
+      shopGeoMode: p.shopGeoMode || local.shopGeoMode || "city",
+      shopGeoCities: arrayValue("shopGeoCities"),
+      deliverySettings: p.deliverySettings || local.deliverySettings,
+    };
+
+    const currentSession = useAppStore.getState().session;
+    if (
+      currentSession?.userId !== uid ||
+      currentSession?.role !== "seller" ||
+      getSellerProfileRevision(uid) !== initialRevision
+    ) {
+      return;
+    }
+
+    useSellerReg.setState((st) => ({
+      profilesByAccount: { ...st.profilesByAccount, [uid]: prof },
+    }));
+
+    useSellerReg.getState().loadProfile(uid);
+
+  } catch {
+    /* Ошибка загрузки профиля не должна ломать вход пользователя. */
+  }
+}
+let lastSyncedSessionKey = "";
 useAppStore.subscribe((st) => {
   const uid = st.session?.userId || "";
-  const isSeller = st.session?.role === "seller";
+  const role = st.session?.role || "";
   if (!uid) {
-    if (lastSyncedUid) {
+    if (lastSyncedSessionKey) {
       try { useSellerReg.getState().clearActive(); } catch { /* noop */ }
-      lastSyncedUid = "";
+      lastSyncedSessionKey = "";
     }
     return;
   }
-  if (uid === lastSyncedUid) return;
-  lastSyncedUid = uid;
+
+  const sessionKey = `${role}:${uid}`;
+  if (sessionKey === lastSyncedSessionKey) return;
+  lastSyncedSessionKey = sessionKey;
+
   try {
     const reg = useSellerReg.getState();
-    if (isSeller) {
+    reg.clearActive();
+
+    if (role === "seller") {
       if (reg.profilesByAccount[uid]) reg.loadProfile(uid);
-      else void initSellerFromServer(uid);
+      void initSellerFromServer(uid);
       /* Миграция legacy: товары без владельца -> текущий аккаунт */
       const acc = useSellerAccount.getState();
       if (acc.products.some((p) => !p.ownerId)) {
         acc.migrateOwnerlessProducts(uid);
       }
-    } else {
-      reg.clearActive();
     }
   } catch { /* noop */ }
 });
