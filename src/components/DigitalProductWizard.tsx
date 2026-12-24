@@ -317,6 +317,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   <input type="file" className="hidden" accept={d.type ? "." + ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(",.") : undefined}
                     onChange={(e) => e.target.files?.[0] && uploadProductFile(e.target.files[0])} />
                 </label>
+                {d.fileUrl && d.fileName && (
+                  <div className="mt-3 flex items-center gap-2 p-2 rounded-lg bg-line-soft/50">
+                    <span className="text-[12px] text-ink-soft truncate flex-1">{d.fileName}</span>
+                    <button type="button" onClick={() => { set("fileUrl", ""); set("fileName", ""); }} className="text-[11px] text-error hover:underline">Удалить</button>
+                  </div>
+                )}
               </div>
               <div className="rounded-2xl border border-line-soft p-4">
                 <p className="font-bold text-[13.5px] text-ink mb-1">Обложка (публичная)</p>
@@ -339,20 +345,18 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                       <span className="text-[11px] text-ink-mute">демо</span>
                     </div>
                   )}
-
-                  {d.previewUrl && (
-                    d.previewMode === "video" ? (
-                      <video src={d.previewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
-                    ) : d.previewMode === "demo" ? (
-                      <div className="w-16 h-16 rounded-xl border border-line-soft flex items-center justify-center text-[10px] text-ink-mute bg-cream">Демо</div>
-                    ) : d.previewMode === "3d" ? (
-                      <div className="w-16 h-16 rounded-xl border border-line-soft flex items-center justify-center text-[10px] text-ink-mute bg-teal-50">3D</div>
-                    ) : (
-                      <img src={d.previewUrl} alt="Превью" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
-                    )
+                  {d.previewUrl && d.previewMode === "image" && (
+                    <img src={d.previewUrl} alt="Обложка" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
                   )}
                 </div>
               </div>
+              {/* Живое превью из файла продукта для livePreview-типов */}
+              {d.fileUrl && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview && (
+                <div className="rounded-2xl border border-line-soft p-4">
+                  <p className="font-bold text-[13.5px] text-ink mb-3">Живое превью (из файла продукта)</p>
+                  <DigitalViewer kind={(digitalCatalog.types as any)[d.type].viewerKind} url={d.fileUrl} compact={false} />
+                </div>
+              )}
             </div>
           )}
               {d.type && (((digitalCatalog.types as any)[d.type]?.galleryMax || 0) > 0 || ((digitalCatalog.types as any)[d.type]?.previewModes || []).includes("video")) && (
