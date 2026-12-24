@@ -726,8 +726,10 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       if (!(price >= 0 && price <= 1_000_000)) e.push("Цена: от 0 до 1 000 000 ₽.");
     }
     if (step === 3) {
-      if (!d.fileUrl && !editing && !["prompt","skill","agent","subscription","course","ecosystem"].includes(d.type)) e.push("Загрузите файл продукта.");
-      if (!d.previewUrl) e.push("Загрузите превью (png/jpg, mp4/webm, 3D-файл или ссылка на демо).");
+      const pol = d.type ? (digitalCatalog.types as any)[d.type] : null;
+      if (pol?.fileRequired === true && !d.fileUrl && !editing) e.push("Загрузите файл продукта.");
+      if (pol?.presentation?.cover === "image-required" && !d.previewUrl) e.push("Загрузите обложку (png/jpg/webp).");
+      if (d.previewMode === "demo" && !d.previewUrl) e.push("Укажите ссылку на демо.");
     }
     if (step === 4 && d.type === "prompt") {
       if (!d.systemPrompt.trim()) e.push("Заполните системный промт (он скрыт до покупки).");
@@ -744,7 +746,8 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     if (d.description.trim().length < 20 || d.description.trim().length > 2000) e.push("Описание: от 20 до 2000 символов.");
     const price = Number(d.price);
     if (!(price >= 0 && price <= 1_000_000)) e.push("Цена: от 0 до 1 000 000 ₽.");
-    if (!d.fileUrl && !["prompt","skill","agent","subscription","course","ecosystem"].includes(d.type)) e.push("Загрузите приватный файл продукта.");
+    const pol = (digitalCatalog.types as any)[d.type];
+    if (pol?.fileRequired === true && !d.fileUrl) e.push("Загрузите приватный файл продукта.");
     if (d.previewMode === "demo") {
       try {
         const demo = new URL(d.demoUrl || d.previewUrl);
@@ -752,8 +755,8 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
       } catch {
         e.push("Укажите рабочую HTTP(S)-ссылку на демо.");
       }
-    } else if (!d.previewUrl) {
-      e.push("Загрузите файл публичного превью.");
+    } else if (pol?.presentation?.cover === "image-required" && !d.previewUrl) {
+      e.push("Загрузите обложку (png/jpg/webp).");
     }
     const payload = buildDigitalPayload({ ...d, step });
     for (const field of digitalFormatByType[d.type as DigitalProductType].requiredFields) {
@@ -1126,7 +1129,7 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
     checks.push({ label: "Цена (0–1 000 000)", ok: Number(d.price) >= 0 && Number(d.price) <= 1_000_000 });
 
     // Файл продукта: только если delivery.model !== "access"
-    if (typeMeta?.delivery?.model !== "access") {
+    if (typeMeta?.fileRequired === true) {
       checks.push({ label: "Файл продукта", ok: !!d.fileUrl || editing });
     }
 
