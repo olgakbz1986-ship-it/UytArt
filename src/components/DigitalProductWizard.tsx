@@ -23,13 +23,10 @@ import type {
   DigitalProduct, DigitalProductType, LicenseType, TargetAIModel, SkillFormat,
   ModelProvider, BillingCycle, SubscriptionTier,
 } from "../types/digital";
-import {
-  DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, LICENSE_DESCRIPTIONS, CONTAINER_META, digitalFormatByType, PREVIEW_FILE_FORMATS,
-} from "../types/digital";
+import { DIGITAL_TYPE_META, ALLOWED_FILE_FORMATS, LICENSE_LABELS, LICENSE_DESCRIPTIONS, digitalFormatByType, PREVIEW_FILE_FORMATS } from "../types/digital";
 import { Btn, Field } from "./ui";
 import { DigitalViewer, FilePreviewModal, ViewerKind, VideoViewer, ChatSimulator } from "./viewers";
 import { Sparkles } from "lucide-react";
-import { Model3DViewer } from "./Model3DViewer";
 import digitalCatalog from "../../shared/digital-catalog.json";
 import OverlimitPackModal from "./OverlimitPackModal";
 import { useTariffStore, LimitReachedError } from "../lib/tariff";
@@ -166,7 +163,7 @@ export function DigitalProductBasics({ d, set }: any) {
               <Field label="Версия (major.minor)">
                 <input className="field" value={d.version} onChange={(e) => set("version", e.target.value)} placeholder="1.0" pattern="\d+\.\d+" />
               </Field>
-              {d.type && digitalFormatByType[d.type as DigitalProductType]?.deliveryLimits && (
+              {d.type && (digitalCatalog.types as any)[d.type]?.delivery?.model !== "access" && digitalFormatByType[d.type as DigitalProductType]?.deliveryLimits && (
                 <div className="rounded-xl border border-line-soft bg-surface p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-3">🚚 Условия доставки</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -828,10 +825,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
 
 
   const generateAICard = () => {
+    const deliveryModel = d.type ? (digitalCatalog.types as any)[d.type]?.delivery?.model : "file";
     const baseBullets = [
       `✅ ${d.title || "Цифровой товар"} — готовое решение для ваших задач`,
-      `⚡ Мгновенная доставка: файл приходит сразу после оплаты`,
-      `📦 В комплекте: ${d.fileName || "исходный файл"} + инструкция`,
+      deliveryModel === "access" ? `⚡ Мгновенный доступ: открывается сразу после оплаты` : `⚡ Мгновенная доставка: файл приходит сразу после оплаты`,
+      deliveryModel === "access" ? `📦 В комплекте: доступ к материалу + инструкция` : `📦 В комплекте: ${d.fileName || "исходный файл"} + инструкция`,
       `🎯 Лицензия: ${LICENSE_LABELS[d.licenseType]}`,
       `💰 Цена: ${Number(d.price || 0).toLocaleString("ru-RU")} ₽`,
     ];
@@ -944,11 +942,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               <SummaryRow l="Файл продукта" v={d.fileName || (editing ? "текущий" : "не загружен")} />
               <SummaryRow l="Превью" v={d.previewName || (editing ? "текущее" : "не загружено")} />
               {(d.type === "prompt" || d.type === "agent") && <SummaryRow l="Тест-драйвов бесплатно" v={String(d.testDriveLimit)} />}
-              {d.containerType && CONTAINER_META[d.containerType] && (
-                <SummaryRow l="Контейнер" v={`${CONTAINER_META[d.containerType].icon} ${CONTAINER_META[d.containerType].label}`} />
+              {d.type && (digitalCatalog.types as any)[d.type]?.delivery && (
+                <SummaryRow l="Что получит покупатель" v={(digitalCatalog.types as any)[d.type].delivery.buyerReceives} />
               )}
-              {d.deliveryConfig && (
-                <SummaryRow l="Доставка" v={`Лимит: ${d.deliveryConfig.maxDownloads === -1 ? "Безлимит" : d.deliveryConfig.maxDownloads + " скач."}, Ссылка: ${d.deliveryConfig.linkLifetime === "lifetime" ? "Бессрочно" : d.deliveryConfig.linkLifetime}`} />
+              {d.deliveryConfig && d.type && (digitalCatalog.types as any)[d.type]?.delivery?.model !== "access" && (
+                <SummaryRow l="Лимиты скачивания" v={`Лимит: ${d.deliveryConfig.maxDownloads === -1 ? "Безлимит" : d.deliveryConfig.maxDownloads + " скач."}, Ссылка: ${d.deliveryConfig.linkLifetime === "lifetime" ? "Бессрочно" : d.deliveryConfig.linkLifetime}`} />
               )}
               {d.priceVariants && (d.priceVariants.personal || d.priceVariants.commercial || d.priceVariants.extended) && (
                 <SummaryRow l="Варианты цены" v={`P: ${d.priceVariants.personal || "—"} / C: ${d.priceVariants.commercial || "—"} / E: ${d.priceVariants.extended || "—"} ₽`} />
@@ -963,8 +961,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               {/* Артефакты (этап 13D-6) */}
               {(() => {
                 const artifactCount = [d.fileUrl, d.previewUrl, ...(d.gallery || []), d.videoPreviewUrl].filter(Boolean).length;
-                const containerReady = d.fileUrl && d.previewUrl;
-                return <SummaryRow l="Артефакты" v={`${artifactCount} файл(ов), контейнер ${containerReady ? "готов" : "не готов"}`} />;
+                const model = d.type ? (digitalCatalog.types as any)[d.type]?.delivery?.model : null;
+                const ready = model === "access"
+                  ? (d.type === "prompt" ? !!d.systemPrompt?.trim() : d.type === "agent" ? !!d.agentConfig?.trim() : d.type === "subscription" ? !!d.billingCycle : d.type === "course" ? !!d.curriculum?.trim() : true)
+                  : !!(d.fileUrl && d.previewUrl);
+                return <SummaryRow l="Готовность" v={`${artifactCount} файл(ов), ${ready ? "готово к публикации" : "не готово"}`} />;
               })()}
               {d.fileUrl && d.type && (
                 <button type="button" onClick={() => {
@@ -996,10 +997,12 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               </div>
 
               {/* 3D-просмотрщик для 3d_model (Этап 5b) */}
-              {digitalFormatByType[d.type as DigitalProductType]?.previewModes?.includes("3d") && d.previewMode === "3d" && d.previewUrl && (
+              {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
                 <div className="mt-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">3D-просмотр</p>
-                  <Model3DViewer url={d.previewUrl} className="w-full h-[300px] rounded-2xl overflow-hidden border border-line-soft" />
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">Живое превью товара</p>
+                  <div className="w-full h-[300px] rounded-2xl overflow-hidden border border-line-soft">
+                    <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.fileUrl} filename={d.fileName} />
+                  </div>
                 </div>
               )}
             </div>
