@@ -246,6 +246,22 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     }
   };
 
+  const uploadMedia = async (f: File) => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    const imageExts = ["png", "jpg", "jpeg", "webp"];
+    const videoExts = ["mp4", "webm"];
+    const model3dExts = ["glb", "gltf", "stl", "3mf", "obj"];
+    if (imageExts.includes(ext)) {
+      await uploadPreview(f);
+    } else if (model3dExts.includes(ext)) {
+      await uploadPreview3d(f);
+    } else if (videoExts.includes(ext)) {
+      await uploadVideo(f);
+    } else {
+      alert("Формат ." + ext + " не поддерживается. Разрешены: png, jpg, jpeg, webp, mp4, webm, glb, gltf, stl, 3mf, obj.");
+    }
+  };
+
   const uploadPreview = async (f: File) => {
     const ext = (f.name.split(".").pop() || "").toLowerCase();
     const previewKinds = Object.keys(PREVIEW_FILE_FORMATS) as Array<keyof typeof PREVIEW_FILE_FORMATS>;
@@ -344,38 +360,45 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 )}
               </div>
               <div className="rounded-2xl border border-line-soft p-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Обложка (публичная)</p>
-                <p className="text-[12px] text-ink-mute mb-3">Обложка товара (png/jpg/webp). Водяной знак Quantiform наносится автоматически. Для 3D/аудио/книг живое превью строится из файла продукта ниже.</p>
-                <div className="flex items-center gap-4 flex-wrap">
-                  <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px]">
-                    <span className="text-[22px]">🖼️</span>
-                    <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Обработка…" : d.previewName || "Выбрать обложку (png/jpg/webp)…"}</span>
-                    <input type="file" accept=".png,.jpg,.jpeg,.webp" className="hidden"
-                      onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
-                  </label>
-                  {previewConfig?.previewModes.includes("demo") && (
-                    <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                      <input
-                        className="field flex-1"
-                        placeholder="https://demo.example.com"
-                        value={d.previewMode === "demo" ? d.previewUrl : ""}
-                        onChange={(e) => setDemoUrl(e.target.value)}
-                      />
-                      <span className="text-[11px] text-ink-mute">демо</span>
+                <p className="font-bold text-[13.5px] text-ink mb-1">Медиа товара</p>
+                <p className="text-[12px] text-ink-mute mb-3">Загрузите обложку, 3D-превью или видео. Первый файл станет обложкой. Водяной знак Quantiform наносится автоматически.</p>
+                <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
+                  <span className="text-[22px]">📁</span>
+                  <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Выбрать файл (png/jpg/webp/mp4/webm/glb/stl/3mf/obj)…"}</span>
+                  <input type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.glb,.stl,.3mf,.obj" className="hidden"
+                    onChange={(e) => e.target.files?.[0] && uploadMedia(e.target.files[0])} />
+                </label>
+                <div className="flex items-center gap-3 mt-3 flex-wrap">
+                  {d.previewUrl && d.previewMode === "image" && (
+                    <div className="relative">
+                      <img src={d.previewUrl} alt="Обложка" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
+                      <span className="absolute -top-1 -right-1 bg-accent text-ink text-[9px] font-bold px-1 rounded">ОБЛ</span>
                     </div>
                   )}
-                  {d.previewUrl && d.previewMode === "image" && (
-                    <img src={d.previewUrl} alt="Обложка" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
+                  {d.preview3dUrl && (
+                    <div className="relative">
+                      <div className="w-16 h-16 rounded-xl border border-line-soft bg-teal-50 flex items-center justify-center text-[10px] text-ink-mute">3D</div>
+                      <span className="absolute -top-1 -right-1 bg-teal-500 text-white text-[9px] font-bold px-1 rounded">3D</span>
+                    </div>
                   )}
-                  {previewConfig?.previewModes.includes("3d") && (
-                    <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px] mt-2">
-                      <span className="text-[22px]">🎲</span>
-                      <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : d.preview3dName || "Загрузить 3D-превью (.glb/.stl/.3mf/.obj)…"}</span>
-                      <input type="file" accept=".glb,.stl,.3mf,.obj" className="hidden"
-                        onChange={(e) => e.target.files?.[0] && uploadPreview3d(e.target.files[0])} />
-                    </label>
+                  {d.videoPreviewUrl && (
+                    <div className="relative">
+                      <video src={d.videoPreviewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
+                      <span className="absolute -top-1 -right-1 bg-purple-500 text-white text-[9px] font-bold px-1 rounded">ВИД</span>
+                    </div>
                   )}
                 </div>
+                {previewConfig?.previewModes.includes("demo") && (
+                  <div className="flex items-center gap-2 mt-3">
+                    <input
+                      className="field flex-1"
+                      placeholder="https://demo.example.com"
+                      value={d.previewMode === "demo" ? d.previewUrl : ""}
+                      onChange={(e) => setDemoUrl(e.target.value)}
+                    />
+                    <span className="text-[11px] text-ink-mute">демо</span>
+                  </div>
+                )}
               </div>
               {/* Живое превью из файла продукта для livePreview-типов */}
             </div>
