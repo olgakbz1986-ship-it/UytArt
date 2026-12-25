@@ -16,7 +16,8 @@
     "3d": [
       "stl",
       "3mf",
-      "obj"
+      "obj",
+      "glb"
     ]
   },
   "types": {

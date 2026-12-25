@@ -348,6 +348,14 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   {d.previewUrl && d.previewMode === "image" && (
                     <img src={d.previewUrl} alt="Обложка" className="w-16 h-16 rounded-xl object-cover border border-line-soft" />
                   )}
+                  {previewConfig?.previewModes.includes("3d") && (
+                    <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px] mt-2">
+                      <span className="text-[22px]">🎲</span>
+                      <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Загрузить 3D-превью (.glb)…"}</span>
+                      <input type="file" accept=".glb" className="hidden"
+                        onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
+                    </label>
+                  )}
                 </div>
               </div>
               {/* Живое превью из файла продукта для livePreview-типов */}
@@ -998,11 +1006,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               </div>
 
               {/* 3D-просмотрщик для 3d_model (Этап 5b) */}
-              {d.fileUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
+              {d.previewUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
                 <div className="mt-4">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">Живое превью товара</p>
                   <div className="w-full h-[300px] rounded-2xl overflow-hidden border border-line-soft">
-                    <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.fileUrl} filename={d.fileName} />
+                    <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.previewUrl} filename={d.previewName} />
                   </div>
                 </div>
               )}
