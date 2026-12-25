@@ -351,12 +351,6 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 </div>
               </div>
               {/* Живое превью из файла продукта для livePreview-типов */}
-              {d.fileUrl && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview && (
-                <div className="rounded-2xl border border-line-soft p-4">
-                  <p className="font-bold text-[13.5px] text-ink mb-3">Живое превью (из файла продукта)</p>
-                  <DigitalViewer kind={(digitalCatalog.types as any)[d.type].viewerKind} url={d.fileUrl} compact={false} />
-                </div>
-              )}
             </div>
           )}
               {d.type && (((digitalCatalog.types as any)[d.type]?.galleryMax || 0) > 0 || ((digitalCatalog.types as any)[d.type]?.previewModes || []).includes("video")) && (
