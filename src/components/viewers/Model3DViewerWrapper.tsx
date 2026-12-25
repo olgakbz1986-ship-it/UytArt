@@ -10,10 +10,10 @@ interface Props {
 export function Model3DViewerWrapper({ url, className, compact = false }: Props) {
   if (!url) return <div className="text-ink-mute text-sm">3D-модель не загружена</div>;
 
-  const heightClass = compact ? "h-[200px]" : "h-[400px]";
+  const heightClass = compact ? "h-[320px]" : "h-[400px]";
 
   return (
-    <div className={`bg-surface rounded-xl overflow-hidden border border-line-soft ${heightClass}`}>
+    <div className={`rounded-xl overflow-hidden ${heightClass}`}>
       <Suspense fallback={<div className="flex items-center justify-center h-full text-ink-mute">Загрузка 3D-модели...</div>}>
         <OriginalModel3DViewer url={url} className="w-full h-full" />
       </Suspense>
