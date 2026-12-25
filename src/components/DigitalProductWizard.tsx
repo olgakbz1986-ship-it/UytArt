@@ -351,8 +351,8 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   {previewConfig?.previewModes.includes("3d") && (
                     <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px] mt-2">
                       <span className="text-[22px]">🎲</span>
-                      <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Загрузить 3D-превью (.glb)…"}</span>
-                      <input type="file" accept=".glb" className="hidden"
+                      <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Загрузить 3D-превью (.glb/.stl/.3mf/.obj)…"}</span>
+                      <input type="file" accept=".glb,.stl,.3mf,.obj" className="hidden"
                         onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
                     </label>
                   )}
