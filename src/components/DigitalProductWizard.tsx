@@ -50,7 +50,7 @@ const TYPE_CARDS: Array<{ t: DigitalProductType; title: string; desc: string }> 
 export const emptyDraft = () => ({
   type: "" as DigitalProductType | "",
   title: "", description: "", price: "", licenseType: "personal" as LicenseType, version: "1.0",
-  fileUrl: "", fileName: "", previewUrl: "", previewName: "", testDriveLimit: 2,
+  fileUrl: "", fileName: "", previewUrl: "", previewName: "", preview3dUrl: "", preview3dName: "", testDriveLimit: 2,
   deliveryConfig: null as { maxDownloads: number; linkLifetime: string } | null,
   priceVariants: null as { personal?: number; commercial?: number; extended?: number } | null,
   gallery: [] as string[], videoPreviewUrl: "", outputExamples: [] as string[],
@@ -91,7 +91,7 @@ export function buildDigitalPayload(d: any) {
     const base: Partial<DigitalProduct> & Record<string, unknown> = {
       type: d.type as DigitalProductType, title: d.title.trim(), description: d.description.trim(),
       price: Number(d.price), licenseType: d.licenseType, version: d.version || "1.0",
-      fileUrl: d.fileUrl, previewUrl: d.previewUrl, previewMode: d.previewMode, testDriveLimit: Number(d.testDriveLimit) || 2,
+      fileUrl: d.fileUrl, previewUrl: d.previewUrl, preview3dUrl: d.preview3dUrl || undefined, previewMode: d.previewMode, testDriveLimit: Number(d.testDriveLimit) || 2,
       deliveryConfig: d.deliveryConfig || undefined,
       priceVariants: d.priceVariants || undefined,
       aiCover: d.aiCover || undefined, aiBullets: d.aiBullets || [],
@@ -270,6 +270,25 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     }
   };
 
+  const uploadPreview3d = async (f: File) => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!["glb", "gltf", "stl", "3mf", "obj"].includes(ext)) {
+      alert("Формат ." + ext + " недопустим для 3D-превью. Разрешены: glb, gltf, stl, 3mf, obj.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const url = await uploadDigitalAsset("preview", f, d.type as DigitalProductType);
+      set("preview3dUrl", url);
+      set("preview3dName", f.name);
+    } catch (error) {
+      alert(error instanceof DigitalUploadError ? error.message : "Не удалось загрузить 3D-превью.");
+      console.error("[digital preview3d] upload failed", { filename: f.name, error });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const galleryMax = d.type ? ((digitalCatalog.types as any)[d.type]?.galleryMax ?? 10) : 10;
   const uploadVideo = async (f: File) => {
     const ext = (f.name.split(".").pop() || "").toLowerCase();
@@ -351,9 +370,9 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                   {previewConfig?.previewModes.includes("3d") && (
                     <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors flex-1 min-w-[200px] mt-2">
                       <span className="text-[22px]">🎲</span>
-                      <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Загрузить 3D-превью (.glb/.stl/.3mf/.obj)…"}</span>
+                      <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : d.preview3dName || "Загрузить 3D-превью (.glb/.stl/.3mf/.obj)…"}</span>
                       <input type="file" accept=".glb,.stl,.3mf,.obj" className="hidden"
-                        onChange={(e) => e.target.files?.[0] && uploadPreview(e.target.files[0])} />
+                        onChange={(e) => e.target.files?.[0] && uploadPreview3d(e.target.files[0])} />
                     </label>
                   )}
                 </div>
@@ -412,15 +431,15 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                 )}
               </div>
               )}
-          {d.previewUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
+          {d.preview3dUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
             <div className="rounded-2xl border border-line-soft overflow-hidden">
               <div className="flex items-center justify-between px-4 py-2 border-b border-line-soft bg-surface">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute">Живое превью</p>
-                <button type="button" onClick={() => { const vk = (digitalCatalog.types as any)[d.type]?.viewerKind || "image"; setPreviewModalKind(vk); setPreviewModalUrl(d.previewUrl); setPreviewModalOpen(true); }}
+                <button type="button" onClick={() => { const vk = (digitalCatalog.types as any)[d.type]?.viewerKind || "image"; setPreviewModalKind(vk); setPreviewModalUrl(d.preview3dUrl); setPreviewModalOpen(true); }}
                   className="text-xs text-accent hover:underline">Развернуть</button>
               </div>
               <div className="w-full h-[320px]">
-                <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.previewUrl} filename={d.previewName} />
+                <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.preview3dUrl} filename={d.preview3dName} />
               </div>
             </div>
           )}
@@ -1006,11 +1025,11 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               </div>
 
               {/* 3D-просмотрщик для 3d_model (Этап 5b) */}
-              {d.previewUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
+              {d.preview3dUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
                 <div className="mt-4">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute mb-2">Живое превью товара</p>
                   <div className="w-full h-[300px] rounded-2xl overflow-hidden border border-line-soft">
-                    <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.previewUrl} filename={d.previewName} />
+                    <DigitalViewer kind={((digitalCatalog.types as any)[d.type]?.viewerKind || "image")} url={d.preview3dUrl} filename={d.preview3dName} />
                   </div>
                 </div>
               )}
