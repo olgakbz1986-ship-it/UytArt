@@ -417,6 +417,20 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                     </div>
                   </div>
                 )}
+                <div className="flex gap-2 mt-3 flex-wrap">
+                  <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
+                    <span className="text-[16px]">🎬</span>
+                    <span className="text-[12px] text-ink-soft">{busy ? "Загрузка…" : "Загрузить видео…"}</span>
+                    <input type="file" accept=".mp4,.webm" className="hidden" onChange={(e) => e.target.files?.[0] && uploadVideo(e.target.files[0])} />
+                  </label>
+                  {galleryMax > 0 && (
+                    <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
+                      <span className="text-[16px]">🖼️</span>
+                      <span className="text-[12px] text-ink-soft">{busy ? "Загрузка…" : "Добавить изображения…"}</span>
+                      <input type="file" accept=".png,.jpg,.jpeg,.webp" multiple className="hidden" onChange={(e) => e.target.files && uploadGallery(e.target.files)} />
+                    </label>
+                  )}
+                </div>
               </div>
               {/* Живое превью из файла продукта для livePreview-типов */}
             </div>
