@@ -403,57 +403,6 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
               {/* Живое превью из файла продукта для livePreview-типов */}
             </div>
           )}
-              {d.type && (((digitalCatalog.types as any)[d.type]?.galleryMax || 0) > 0 || ((digitalCatalog.types as any)[d.type]?.previewModes || []).includes("video")) && (
-              <div className="rounded-2xl border border-line-soft p-4 space-y-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Расширенные медиа</p>
-                <div>
-                  <p className="text-[12px] text-ink-soft mb-2">Видео-превью (mp4/webm или ссылка)</p>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <label className="flex items-center gap-2 h-11 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
-                      <span>🎬</span>
-                      <span className="text-[13px] text-ink-soft">{busy ? "Загрузка…" : "Загрузить видео…"}</span>
-                      <input type="file" accept=".mp4,.webm" className="hidden" onChange={(e) => e.target.files?.[0] && uploadVideo(e.target.files[0])} />
-                    </label>
-                    <input className="field flex-1 min-w-[160px]" value={d.videoPreviewUrl} onChange={(e) => set("videoPreviewUrl", e.target.value)} placeholder="или ссылка https://..." />
-                  </div>
-                </div>
-                {d.videoPreviewUrl && (
-                  <div className="mt-2">
-                    <VideoViewer url={d.videoPreviewUrl} compact />
-                  </div>
-                )}
-                {galleryMax > 0 && (
-                <div>
-                  <p className="text-[12px] text-ink-soft mb-2">Галерея изображений (до {galleryMax}, выбор или drag-drop файлов)</p>
-                  <label className="flex items-center justify-center gap-2 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
-                    <span className="text-[18px]">🖼️</span>
-                    <span className="text-[13px] text-ink-soft">{busy ? "Загрузка…" : "Добавить изображения…"}</span>
-                    <input type="file" accept=".png,.jpg,.jpeg,.webp" multiple className="hidden" onChange={(e) => e.target.files && uploadGallery(e.target.files)} />
-                  </label>
-                  {/* Сетка миниатюр галереи (этап 13D-2) */}
-                  {d.gallery.length > 0 && (
-                    <div className="grid grid-cols-4 gap-2 mt-2">
-                      {d.gallery.map((url: string, i: number) => (
-                        <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-line-soft cursor-pointer group" onClick={() => { setPreviewModalKind("image"); setPreviewModalUrl(url); setPreviewModalOpen(true); }}>
-                          <img src={url} alt={`Gallery ${i + 1}`} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; (e.target as HTMLImageElement).nextElementSibling?.classList?.remove("hidden"); }} />
-                          <div className="hidden absolute inset-0 bg-red-100 flex items-center justify-center text-[10px] text-red-600 p-1 text-center">Ошибка загрузки</div>
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
-                            <span className="text-white text-xs opacity-0 group-hover:opacity-100">🔍</span>
-                          </div>
-                          <div className="absolute top-1 right-1 flex gap-1">
-                            <button type="button" aria-label="Левее" onClick={(e) => { e.stopPropagation(); if (i === 0) return; const arr = [...d.gallery]; const [x] = arr.splice(i, 1); arr.splice(i - 1, 0, x); set("gallery", arr); }} className="bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">‹</button>
-                            <button type="button" aria-label="Правее" onClick={(e) => { e.stopPropagation(); if (i === d.gallery.length - 1) return; const arr = [...d.gallery]; const [x] = arr.splice(i, 1); arr.splice(i + 1, 0, x); set("gallery", arr); }} className="bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">›</button>
-                            <button type="button" aria-label="Удалить" onClick={(e) => { e.stopPropagation(); const arr = d.gallery.filter((_: any, idx: number) => idx !== i); set("gallery", arr); }} className="bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black/80">×</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <p className="text-[11px] text-ink-mute mt-1">Добавлено: {d.gallery.length}/{galleryMax}</p>
-                </div>
-                )}
-              </div>
-              )}
           {d.preview3dUrl && d.type && (digitalCatalog.types as any)[d.type]?.presentation?.livePreview === true && (
             <div className="rounded-2xl border border-line-soft overflow-hidden">
               <div className="flex items-center justify-between px-4 py-2 border-b border-line-soft bg-surface">
