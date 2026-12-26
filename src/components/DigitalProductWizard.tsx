@@ -399,6 +399,24 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                     <span className="text-[11px] text-ink-mute">демо</span>
                   </div>
                 )}
+                {d.videoPreviewUrl && (
+                  <div className="mt-3">
+                    <p className="text-[11px] text-ink-mute mb-2">Видео-превью</p>
+                    <video src={d.videoPreviewUrl} className="w-full h-32 object-cover rounded-lg border border-line-soft" muted />
+                  </div>
+                )}
+                {galleryMax > 0 && d.gallery.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-[11px] text-ink-mute mb-2">Галерея ({d.gallery.length}/{galleryMax})</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {d.gallery.map((url: string, i: number) => (
+                        <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-line-soft">
+                          <img src={url} alt={`Gallery ${i + 1}`} className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
               {/* Живое превью из файла продукта для livePreview-типов */}
             </div>
