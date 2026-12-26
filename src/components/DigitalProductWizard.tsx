@@ -246,20 +246,41 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
     }
   };
 
-  const uploadMedia = async (f: File) => {
-    const ext = (f.name.split(".").pop() || "").toLowerCase();
-    const imageExts = ["png", "jpg", "jpeg", "webp"];
-    const videoExts = ["mp4", "webm"];
-    const model3dExts = ["glb", "gltf", "stl", "3mf", "obj"];
-    if (imageExts.includes(ext)) {
-      await uploadPreview(f);
-    } else if (model3dExts.includes(ext)) {
-      await uploadPreview3d(f);
-    } else if (videoExts.includes(ext)) {
-      await uploadVideo(f);
-    } else {
-      alert("Формат ." + ext + " не поддерживается. Разрешены: png, jpg, jpeg, webp, mp4, webm, glb, gltf, stl, 3mf, obj.");
+  const uploadMedia = async (files: FileList) => {
+    const list = Array.from(files).slice(0, 10);
+    if (!list.length) return;
+    let coverTaken = !!d.previewUrl;
+    const extraImages: File[] = [];
+    for (const f of list) {
+      const ext = (f.name.split(".").pop() || "").toLowerCase();
+      const imageExts = ["png", "jpg", "jpeg", "webp"];
+      const videoExts = ["mp4", "webm"];
+      const model3dExts = ["glb", "gltf", "stl", "3mf", "obj", "blend", "fbx"];
+      if (imageExts.includes(ext)) {
+        if (!coverTaken) { await uploadPreview(f); coverTaken = true; }
+        else extraImages.push(f);
+      } else if (model3dExts.includes(ext)) {
+        await uploadProductFile(f);
+        if (["glb", "gltf", "stl", "3mf", "obj"].includes(ext)) await uploadPreview3d(f);
+        else alert("Файл ." + ext + " загружен как товар. Для 3D-превью в браузере используйте .glb/.stl/.3mf/.obj.");
+      } else if (videoExts.includes(ext)) {
+        await uploadVideo(f);
+      } else {
+        alert("Формат ." + ext + " не поддерживается. Разрешены: png, jpg, jpeg, webp, mp4, webm, glb, gltf, stl, 3mf, obj, blend, fbx.");
+      }
     }
+    if (extraImages.length) await uploadGallery(extraImages as unknown as FileList);
+  };
+
+  const makeCover = (url: string) => {
+    if (!url || url === d.previewUrl) return;
+    const oldCover = d.previewUrl;
+    const gallery = (d.gallery || []).filter((u: string) => u !== url);
+    if (oldCover) gallery.unshift(oldCover);
+    set("gallery", gallery.slice(0, galleryMax));
+    set("previewUrl", url);
+    set("previewMode", "image");
+    set("previewName", url.split("/").pop() || "Обложка");
   };
 
   const uploadPreview = async (f: File) => {
@@ -343,30 +364,13 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
           {showFiles && d.type && (digitalCatalog.types as any)[d.type]?.delivery?.model !== "access" && (
             <div className="space-y-5 max-w-[560px]">
               <div className="rounded-2xl border border-line-soft p-4">
-                <p className="font-bold text-[13.5px] text-ink mb-1">Файл продукта (приватный)</p>
-                <p className="text-[12px] text-ink-mute mb-3">Хранится в защищённой зоне сервера вне публичного доступа. Покупатель получит его только через проверенную временную ссылку после оплаты.
-                  {d.type ? ` Допустимые форматы: ${ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(", ")}.` : ""}</p>
-                <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
-                  <span className="text-[22px]">🔒</span>
-                  <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : d.fileName || (editing ? "Оставить текущий файл" : "Выбрать файл…")}</span>
-                  <input type="file" className="hidden" accept={d.type ? "." + ALLOWED_FILE_FORMATS[d.type as DigitalProductType].join(",.") : undefined}
-                    onChange={(e) => e.target.files?.[0] && uploadProductFile(e.target.files[0])} />
-                </label>
-                {d.fileUrl && d.fileName && (
-                  <div className="mt-3 flex items-center gap-2 p-2 rounded-lg bg-line-soft/50">
-                    <span className="text-[12px] text-ink-soft truncate flex-1">{d.fileName}</span>
-                    <button type="button" onClick={() => { set("fileUrl", ""); set("fileName", ""); }} className="text-[11px] text-error hover:underline">Удалить</button>
-                  </div>
-                )}
-              </div>
-              <div className="rounded-2xl border border-line-soft p-4">
                 <p className="font-bold text-[13.5px] text-ink mb-1">Медиа товара</p>
-                <p className="text-[12px] text-ink-mute mb-3">Загрузите обложку, 3D-превью или видео. Первый файл станет обложкой. Водяной знак Quantiform наносится автоматически.</p>
+                <p className="text-[12px] text-ink-mute mb-3">Загрузите до 10 файлов: 3D-модель, фото, видео. Модель станет товаром для покупателя и превью в витрине. Кликните по фото в галерее, чтобы сделать его обложкой. Водяной знак Quantiform наносится автоматически.</p>
                 <label className="flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
                   <span className="text-[22px]">📁</span>
-                  <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Выбрать файл (png/jpg/webp/mp4/webm/glb/stl/3mf/obj)…"}</span>
-                  <input type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.glb,.stl,.3mf,.obj" className="hidden"
-                    onChange={(e) => e.target.files?.[0] && uploadMedia(e.target.files[0])} />
+                  <span className="flex-1 min-w-0 text-[13px] text-ink-soft truncate">{busy ? "Загрузка…" : "Выбрать файлы (модель, фото, видео)…"}</span>
+                  <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.glb,.stl,.3mf,.obj,.blend,.fbx" className="hidden"
+                    onChange={(e) => { if (e.target.files?.length) { uploadMedia(e.target.files); e.target.value = ""; } }} />
                 </label>
                 <div className="flex items-center gap-3 mt-3 flex-wrap">
                   {d.previewUrl && d.previewMode === "image" && (
@@ -385,6 +389,12 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                     <div className="relative">
                       <video src={d.videoPreviewUrl} className="w-16 h-16 rounded-xl object-cover border border-line-soft" muted />
                       <span className="absolute -top-1 -right-1 bg-purple-500 text-white text-[9px] font-bold px-1 rounded">ВИД</span>
+                    </div>
+                  )}
+                  {d.fileName && (
+                    <div className="flex items-center gap-2 h-16 px-3 rounded-xl border border-line-soft bg-line-soft/40">
+                      <span className="text-[14px]">🔒</span>
+                      <span className="text-[11px] text-ink-soft max-w-[140px] truncate" title={d.fileName}>{d.fileName}</span>
                     </div>
                   )}
                 </div>
@@ -410,27 +420,17 @@ export function DigitalProductFields({ d, set, editing, showFiles, showTypeField
                     <p className="text-[11px] text-ink-mute mb-2">Галерея ({d.gallery.length}/{galleryMax})</p>
                     <div className="grid grid-cols-4 gap-2">
                       {d.gallery.map((url: string, i: number) => (
-                        <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-line-soft">
+                        <div key={i} onClick={() => makeCover(url)} title="Сделать обложкой" className="relative aspect-square rounded-lg overflow-hidden border border-line-soft cursor-pointer group">
                           <img src={url} alt={`Gallery ${i + 1}`} className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end justify-center pb-1">
+                            <span className="text-white text-[10px] opacity-0 group-hover:opacity-100">Сделать обложкой</span>
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
-                <div className="flex gap-2 mt-3 flex-wrap">
-                  <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
-                    <span className="text-[16px]">🎬</span>
-                    <span className="text-[12px] text-ink-soft">{busy ? "Загрузка…" : "Загрузить видео…"}</span>
-                    <input type="file" accept=".mp4,.webm" className="hidden" onChange={(e) => e.target.files?.[0] && uploadVideo(e.target.files[0])} />
-                  </label>
-                  {galleryMax > 0 && (
-                    <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-dashed border-line cursor-pointer hover:border-accent transition-colors">
-                      <span className="text-[16px]">🖼️</span>
-                      <span className="text-[12px] text-ink-soft">{busy ? "Загрузка…" : "Добавить изображения…"}</span>
-                      <input type="file" accept=".png,.jpg,.jpeg,.webp" multiple className="hidden" onChange={(e) => e.target.files && uploadGallery(e.target.files)} />
-                    </label>
-                  )}
-                </div>
+
               </div>
               {/* Живое превью из файла продукта для livePreview-типов */}
             </div>
@@ -756,7 +756,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
     }
     if (step === 3) {
       const pol = d.type ? (digitalCatalog.types as any)[d.type] : null;
-      if (pol?.fileRequired === true && !d.fileUrl && !editing) e.push("Загрузите файл продукта.");
+      if (pol?.fileRequired === true && !d.fileUrl && !editing) e.push("Загрузите файлы товара.");
       if (pol?.presentation?.cover === "image-required" && !d.previewUrl) e.push("Загрузите обложку (png/jpg/webp).");
       if (d.previewMode === "demo" && !d.previewUrl) e.push("Укажите ссылку на демо.");
     }
@@ -971,7 +971,7 @@ export function DigitalProductWizard({ open, editId, onClose }: Props) {
               <SummaryRow l="Цена" v={`${Number(d.price || 0).toLocaleString("ru-RU")} ₽`} />
               <SummaryRow l="Лицензия" v={LICENSE_LABELS[d.licenseType]} />
               <SummaryRow l="Версия" v={d.version} />
-              <SummaryRow l="Файл продукта" v={d.fileName || (editing ? "текущий" : "не загружен")} />
+              <SummaryRow l="Файл товара" v={d.fileName || (editing ? "текущий" : "не загружен")} />
               <SummaryRow l="Превью" v={d.previewName || (editing ? "текущее" : "не загружено")} />
               {(d.type === "prompt" || d.type === "agent") && <SummaryRow l="Тест-драйвов бесплатно" v={String(d.testDriveLimit)} />}
               {d.type && (digitalCatalog.types as any)[d.type]?.delivery && (
@@ -1159,14 +1159,14 @@ function DigitalWizardChecklist({ d, editing }: { d: any; editing: boolean }) {
 
     // Файл продукта: только если delivery.model !== "access"
     if (typeMeta?.fileRequired === true) {
-      checks.push({ label: "Файл продукта", ok: !!d.fileUrl || editing });
+      checks.push({ label: "Файл товара", ok: !!d.fileUrl || editing });
     }
 
     // Обложка: по presentation.cover
     if (typeMeta?.presentation?.cover === "image-required") {
       checks.push({ label: "Обложка (обязательна)", ok: !!(d.previewUrl && d.previewName) });
     } else if (typeMeta?.presentation?.cover === "image-optional") {
-      checks.push({ label: "Обложка (рекомендуется)", ok: !!(d.previewUrl && d.previewName) });
+      checks.push({ label: "Обложка", ok: !!(d.previewUrl && d.previewName) });
     }
 
     // Галерея: только при galleryMax > 0
