@@ -770,14 +770,59 @@ export function PlansPage() {
       if (result.payment.status === "succeeded") {
         await initSellerFromServer(session.userId);
         const tariffResult = await api.tariff();
-        if (tariffResult?.ok && tariffResult.tariff) setServerTariffState({ userId: String(session.userId || ""), tariff: tariffResult.tariff });
+        if (tariffResult?.ok && tariffResult.tariff) {
+          setServerTariffState({ userId: String(session.userId || ""), tariff: tariffResult.tariff });
+          if (tariffResult.tariff.sellerPlanId) {
+            useSellerAccount.getState().setPlan(String(session.userId || ""), useSellerReg.getState().profilesByAccount[String(session.userId || "")]?.legalType || "self_employed", tariffResult.tariff.sellerPlanId);
+          }
+        }
         useNotifyStore.getState().push({
           kind: "confirm",
           title: "Тариф подключён",
           text: "Сервер подтвердил оплату и обновил подписку."
         });
       } else if (result.payment.confirmation_url) {
-        window.location.assign(result.payment.confirmation_url);
+        // Если confirmation_url ведёт на внутренний API (mock-режим), вызываем как POST
+        if (result.payment.confirmation_url.startsWith('/api/')) {
+          try {
+            const confirmRes = await fetch(result.payment.confirmation_url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+            });
+            const confirmData = await confirmRes.json();
+            if (confirmData?.ok) {
+              await initSellerFromServer(session.userId);
+              const tariffResult = await api.tariff();
+              if (tariffResult?.ok && tariffResult.tariff) {
+                setServerTariffState({ userId: String(session.userId || ''), tariff: tariffResult.tariff });
+                if (tariffResult.tariff.sellerPlanId) {
+                  useSellerAccount.getState().setPlan(String(session.userId || ""), useSellerReg.getState().profilesByAccount[String(session.userId || "")]?.legalType || "self_employed", tariffResult.tariff.sellerPlanId);
+                }
+              }
+              useNotifyStore.getState().push({
+                kind: 'confirm',
+                title: 'Тариф подключён',
+                text: 'Сервер подтвердил оплату и обновил подписку.'
+              });
+            } else {
+              useNotifyStore.getState().push({
+                kind: 'alert',
+                title: 'Ошибка подтверждения',
+                text: confirmData?.error || 'Не удалось подтвердить платёж'
+              });
+            }
+          } catch (e) {
+            useNotifyStore.getState().push({
+              kind: 'alert',
+              title: 'Ошибка сети',
+              text: 'Не удалось связаться с сервером'
+            });
+          }
+        } else {
+          // Внешний URL (ЮKassa) — редирект
+          window.location.assign(result.payment.confirmation_url);
+        }
       } else {
         useNotifyStore.getState().push({
           kind: "report",
