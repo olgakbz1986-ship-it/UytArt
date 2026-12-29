@@ -1,0 +1,44 @@
+# CI для Quantiform: типизация, линт, тесты с PostgreSQL и сборка фронтенда
+
+on:
+  push:
+    - workflows: [quantiform-ci]
+      filter:
+        branches: ["main"]
+  pull_request:
+    - workflows: [quantiform-ci]
+      filter:
+        target_branches: "main"
+
+workflows:
+  quantiform-ci:
+    settings:
+      max_cube_duration: 20m
+    tasks:
+      - name: checks
+
+tasks:
+  - name: checks
+    cubes:
+      - name: static-checks
+        image: docker.io/library/node:20
+        script:
+          - node --version && npm --version
+          - npm ci
+          - npm run typecheck
+          - npm run lint
+      - name: tests-and-build
+        image: docker.io/library/node:20
+        env:
+          DATABASE_URL: postgres://uyart:uyart@localhost:5432/uyart_test
+        script:
+          - apt-get update -qq && apt-get install -y -qq postgresql sudo
+          - service postgresql start
+          - sleep 3
+          - sudo -u postgres psql -c "CREATE USER uyart WITH PASSWORD 'uyart' CREATEDB;"
+          - sudo -u postgres createdb -O uyart uyart_test
+          - npm ci
+          - npm run migrate
+          - npm run test
+          - npm run test:integration
+          - npm run build
