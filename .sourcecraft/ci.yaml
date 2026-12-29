@@ -1,4 +1,4 @@
-on:
+'on:'
   push:
     - workflows: [quantiform-ci]
       filter:
