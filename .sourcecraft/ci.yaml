@@ -26,6 +26,7 @@ workflows:
               - su postgres -c "psql -c \"CREATE USER uyart WITH LOGIN PASSWORD 'uyart' SUPERUSER;\""
               - su postgres -c "createdb -O uyart uyart_test"
               - npm ci
+              - npm audit || true
               - npm run typecheck
               - npm run lint
               - npm run migrate
