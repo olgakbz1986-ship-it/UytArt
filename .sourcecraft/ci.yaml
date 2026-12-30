@@ -58,5 +58,5 @@ workflows:
               - git config user.name "UytArt Bot"
               - git config user.email "bot@uytart.local"
               - git status --porcelain
-              - 'if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить react-router до v7 (безопасность)" && (git push origin main || git push --set-upstream origin main || echo PUSH_FAILED); fi'
+              - 'if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить react-router до v7 (безопасность)" && (git push origin HEAD:main || echo PUSH_FAILED); fi'
         name: deps-fix
