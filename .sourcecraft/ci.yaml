@@ -16,10 +16,9 @@ env:
 workflows:
   quantiform-ci:
     tasks:
-      - name: ci
-        cubes:
-          - name: node-postgres
-            image: docker.io/library/node:20
+      - cubes:
+          - image: docker.io/library/node:20
+            name: node-postgres
             script:
               - apt-get update
               - apt-get install -y postgresql
@@ -34,51 +33,16 @@ workflows:
               - npm run test
               - npm run test:integration
               - npm run build
-  deps-fix:
+  deps-audit-fix:
     tasks:
-      - name: fix
-        cubes:
-          - name: audit-fix
-            image: docker.io/library/node:20
+      - cubes:
+          - image: docker.io/library/node:20
+            name: audit-fix
             script:
               - npm ci
-              - npm audit fix || true
+              - npm audit fix || echo "audit fix завершился с остаточными уязвимостями"
               - npm audit || true
               - git config user.name "UytArt Bot"
-              - git config user.email "bot@uytart.dev"
-              - git status --short
-              - git add package.json package-lock.json
-              - 'git diff --cached --quiet || (git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && git push origin HEAD:main)'
-
-tasks:
-  - name: ci
-    cubes:
-      - name: node-postgres
-        image: docker.io/library/node:20
-        script:
-          - apt-get update
-          - apt-get install -y postgresql
-          - service postgresql start
-          - su postgres -c "psql -c \"CREATE USER uyart WITH LOGIN PASSWORD 'uyart' SUPERUSER;\""
-          - su postgres -c "createdb -O uyart uyart_test"
-          - npm ci
-          - npm audit || true
-          - npm run typecheck
-          - npm run lint
-          - npm run migrate
-          - npm run test
-          - npm run test:integration
-          - npm run build
-  - name: fix
-    cubes:
-      - name: audit-fix
-        image: docker.io/library/node:20
-        script:
-          - npm ci
-          - npm audit fix || true
-          - npm audit || true
-          - git config user.name "UytArt Bot"
-          - git config user.email "bot@uytart.dev"
-          - git status --short
-          - git add package.json package-lock.json
-          - 'git diff --cached --quiet || (git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && git push origin HEAD:main)'
+              - git config user.email "bot@uytart.local"
+              - git status --porcelain
+              - if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES: обновлений нет"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && (git push origin main || git push --set-upstream origin main || echo "PUSH_FAILED: не удалось запушить"); fi
