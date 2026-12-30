@@ -16,9 +16,10 @@ env:
 workflows:
   quantiform-ci:
     tasks:
-      - cubes:
-          - image: docker.io/library/node:20
-            name: node-postgres
+      - name: ci
+        cubes:
+          - name: node-postgres
+            image: docker.io/library/node:20
             script:
               - apt-get update
               - apt-get install -y postgresql
@@ -35,9 +36,10 @@ workflows:
               - npm run build
   deps-audit-fix:
     tasks:
-      - cubes:
-          - image: docker.io/library/node:20
-            name: audit-fix
+      - name: deps-fix
+        cubes:
+          - name: audit-fix
+            image: docker.io/library/node:20
             script:
               - npm ci
               - npm audit fix || echo "audit fix завершился с остаточными уязвимостями"
@@ -45,4 +47,4 @@ workflows:
               - git config user.name "UytArt Bot"
               - git config user.email "bot@uytart.local"
               - git status --porcelain
-              - 'if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES: обновлений нет"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && (git push origin main || git push --set-upstream origin main || echo "PUSH_FAILED: не удалось запушить"); fi'
+              - 'if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && (git push origin main || echo PUSH_FAILED); fi'
