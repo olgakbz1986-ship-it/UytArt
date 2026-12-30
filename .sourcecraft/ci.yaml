@@ -1,23 +1,24 @@
-on:
-  push:
-    - workflows: [quantiform-ci]
-      filter:
-        branches: ["main"]
-  pull_request:
-    - workflows: [quantiform-ci]
-      filter:
-        target_branches: ["main"]
-
 env:
-  DATABASE_URL: "postgres://uyart:uyart@localhost:5432/uyart_test"
-
+  DATABASE_URL: postgres://uyart:uyart@localhost:5432/uyart_test
+'on':
+  pull_request:
+    - filter:
+        target_branches:
+          - main
+      workflows:
+        - quantiform-ci
+  push:
+    - filter:
+        branches:
+          - main
+      workflows:
+        - quantiform-ci
 workflows:
   quantiform-ci:
     tasks:
-      - name: ci
-        cubes:
-          - name: node-postgres
-            image: docker.io/library/node:20
+      - cubes:
+          - image: docker.io/library/node:20
+            name: node-postgres
             script:
               - apt-get update
               - apt-get install -y postgresql
@@ -31,3 +32,4 @@ workflows:
               - npm run test
               - npm run test:integration
               - npm run build
+        name: ci
