@@ -41,10 +41,22 @@ workflows:
           - name: audit-fix
             image: docker.io/library/node:20
             script:
+              - apt-get update
+              - apt-get install -y postgresql
+              - service postgresql start
+              - sleep 3
+              - su postgres -c "psql -c \"CREATE USER uyart WITH LOGIN PASSWORD 'uyart' SUPERUSER;\""
+              - su postgres -c "createdb -O uyart uyart_test"
               - npm ci
-              - npm audit fix || echo "audit fix завершился с остаточными уязвимостями"
+              - npm install react-router-dom@7 react-router@7
               - npm audit || true
+              - npm run typecheck
+              - npm run lint
+              - npm run migrate
+              - npm run test
+              - npm run test:integration
+              - npm run build
               - git config user.name "UytArt Bot"
               - git config user.email "bot@uytart.local"
               - git status --porcelain
-              - 'if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && (git push origin main || echo PUSH_FAILED); fi'
+              - 'if [ -z "$(git status --porcelain)" ]; then echo "NO_CHANGES"; else git add package.json package-lock.json && git commit -m "fix(deps): обновить react-router до v7 (безопасность)" && (git push origin main || git push --set-upstream origin main || echo PUSH_FAILED); fi'
