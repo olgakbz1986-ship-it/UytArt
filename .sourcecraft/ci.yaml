@@ -48,7 +48,7 @@ workflows:
               - git config user.email "bot@uytart.dev"
               - git status --short
               - git add package.json package-lock.json
-              - git diff --cached --quiet || (git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && git push origin main)
+              - 'git diff --cached --quiet || (git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && git push origin main)'
 
 tasks:
   - name: ci
@@ -81,4 +81,4 @@ tasks:
           - git config user.email "bot@uytart.dev"
           - git status --short
           - git add package.json package-lock.json
-          - git diff --cached --quiet || (git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && git push origin main)
+          - 'git diff --cached --quiet || (git commit -m "fix(deps): обновить уязвимые зависимости (npm audit fix)" && git push origin main)'
