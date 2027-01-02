@@ -991,7 +991,6 @@ export function ProductEditorPage() {
         {draft.kind === "digital" && !draft.type && (
 <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
   <div className="flex items-center gap-2 mb-4">
-    <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">1</span>
     <h2 className="font-display font-bold text-[18px] text-ink">✨ Тип цифрового товара</h2>
   </div>
   <p className="text-[13px] text-ink-soft mb-4">Выберите тип — сервис подскажет нужные поля. Загруженные медиа сохранятся и распределятся по ролям автоматически.</p>
@@ -1027,7 +1026,7 @@ export function ProductEditorPage() {
             </Field>
 
             <div className="grid sm:grid-cols-2 gap-3">
-              <Field label="Категория *">
+              {draft.kind !== "digital" && (<Field label="Категория *">
                 <CategoryPicker 
                 value={draft.category} 
                 sub={draft.subcategory} 
@@ -1044,22 +1043,22 @@ export function ProductEditorPage() {
                   setDraft({ ...draft, category: cat, subcategory: sb, kind: 'physical' });
                 }} 
               />
-              </Field>
+              </Field>)}
               <Field label="Цена, ₽ *">
                 <input className="field" inputMode="numeric" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value.replace(/\D/g, "") })} placeholder="4900" />
               </Field>
             </div>
             
             <div className="grid sm:grid-cols-2 gap-3">
-              <Field label="Производитель / Бренд" hint="Автозаполнено из профиля | Можно изменить">
+              {draft.kind !== "digital" && (<Field label="Производитель / Бренд" hint="Автозаполнено из профиля | Можно изменить">
                 <input className="field" value={draft.manufacturer} onChange={(e) => setDraft({ ...draft, manufacturer: e.target.value })} placeholder="Например: Мастерская «Утро», ИП Иванова" />
-              </Field>
-              <Field label="Артикул (SKU)">
+              </Field>)}
+              {draft.kind !== "digital" && (<Field label="Артикул (SKU)">
                 <div className="flex gap-2">
                   <input className="field flex-1" value={draft.sku} onChange={(e) => setDraft({ ...draft, sku: e.target.value })} placeholder="SP-123456" />
                   <button type="button" onClick={() => setDraft({ ...draft, sku: "SP-" + Math.floor(100000 + Math.random() * 900000) })} className="h-9 px-3 rounded-[8px] bg-line-soft text-ink-mute hover:bg-line cursor-pointer" title="Сгенерировать заново">🔄</button>
                 </div>
-              </Field>
+              </Field>)}
             </div>
 
           </div>
