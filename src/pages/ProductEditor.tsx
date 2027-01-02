@@ -16,7 +16,7 @@ import { CATEGORIES } from "../data/seed";
 import { Field } from "../components/ui";
 import { DigitalViewer, type ViewerKind } from "../components/viewers";
 import digitalCatalog from "../../shared/digital-catalog.json";
-import { makeArtifact, assignRoles, artifactsToPhysicalMedia, physicalMediaToArtifacts, RENDERABLE_3D_EXTS, extOf, type MediaArtifact } from "../lib/mediaIntake";
+import { makeArtifact, assignRoles, artifactsToPhysicalMedia, physicalMediaToArtifacts, artifactsToDigitalFields, RENDERABLE_3D_EXTS, extOf, type MediaArtifact } from "../lib/mediaIntake";
 
 type Media = { type: "image" | "video"; url: string; name: string };
 
@@ -944,7 +944,12 @@ export function ProductEditorPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setDraft({ ...draft, kind: "physical" })} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-line-soft text-ink-mute hover:border-line" : "border-accent bg-accent/10 text-ink"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>📦 Физический</button>
-                <button type="button" onClick={() => navigate("/seller/digital/new")} disabled={!!id}
+                <button type="button" onClick={() => {
+                    const artifacts = draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media);
+                    const digitalFields = artifactsToDigitalFields(artifacts);
+                    setDraft({ ...draft, kind: "digital" });
+                    setDigState((p: any) => ({ ...p, ...digitalFields }));
+                  }} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-accent bg-accent/10 text-ink" : "border-line-soft text-ink-mute hover:border-line"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>✨ Цифровой</button>
               </div>
               {!!id && <p className="text-[11px] text-ink-mute mt-1">Тип существующего товара не меняется.</p>}
@@ -962,7 +967,10 @@ export function ProductEditorPage() {
                 onChange={(cat, sb) => {
                   const catObj = CATEGORIES.find(c => c.slug === cat);
                   if (catObj && catObj.group === 'digital') {
-                    navigate("/seller/digital/new");
+                    const artifacts = draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media);
+                    const digitalFields = artifactsToDigitalFields(artifacts);
+                    setDraft({ ...draft, category: cat, subcategory: sb, kind: 'digital' });
+                    setDigState((p: any) => ({ ...p, ...digitalFields }));
                     return;
                   }
                   setDraft({ ...draft, category: cat, subcategory: sb, kind: 'physical' });
