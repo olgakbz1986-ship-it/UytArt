@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, DigitalProductFields } from "../components/DigitalProductWizard";
+import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, makeWatermarkedFile } from "../components/DigitalProductWizard";
+import { digitalFormatByType } from "../types/digital";
+import { uploadDigitalAsset, DigitalUploadError } from "../lib/digitalUpload";
+import { useTariffStore, LimitReachedError } from "../lib/tariff";
 import { useDigitalStore } from "../lib/digital";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Upload, Check, Send, Download, Star, RefreshCw } from "lucide-react";
@@ -16,7 +19,7 @@ import { CATEGORIES } from "../data/seed";
 import { Field } from "../components/ui";
 import { DigitalViewer, type ViewerKind } from "../components/viewers";
 import digitalCatalog from "../../shared/digital-catalog.json";
-import { makeArtifact, assignRoles, artifactsToPhysicalMedia, physicalMediaToArtifacts, artifactsToDigitalFields, RENDERABLE_3D_EXTS, extOf, type MediaArtifact } from "../lib/mediaIntake";
+import { makeArtifact, assignRoles, artifactsToPhysicalMedia, physicalMediaToArtifacts, artifactsToDigitalFields, RENDERABLE_3D_EXTS, extOf, type MediaArtifact, type DigitalMediaFields } from "../lib/mediaIntake";
 
 type Media = { type: "image" | "video"; url: string; name: string };
 
@@ -61,6 +64,14 @@ type Draft = {
   includedProducts?: string;
   fileUrl?: string;
   previewUrl?: string;
+  previewName?: string;
+  previewMode?: string;
+  preview3dUrl?: string;
+  preview3dName?: string;
+  videoPreviewUrl?: string;
+  gallery?: string[];
+  containerType?: string;
+  deliveryConfig?: { maxDownloads: number; linkLifetime: string } | null;
   type?: string;
   deliveryZoneText: string;
   serviceMode: "online" | "visit" | "both";
@@ -466,6 +477,12 @@ export function ProductEditorPage() {
     });
   };
 
+  const dataUrlToFile = async (dataUrl: string, name: string): Promise<File> => {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], name, { type: blob.type || "application/octet-stream" });
+  };
+
   const mediaArtifacts = useMemo(
     () => (draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media)),
     [draft.artifacts, draft.media]
@@ -623,17 +640,58 @@ export function ProductEditorPage() {
     setDraft({ ...draft, description: desc });
   };
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     /* Цифровой товар: публикация через useDigitalStore — тот же путь, что в мастере */
     if (draft.kind === "digital") {
+      setPublishing(true);
+      const srv: DigitalMediaFields = {};
+      try {
+        const arts = (draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media));
+        const ttype = (draft.type || "3d_model") as any;
+        for (const a of arts) {
+          const f = await dataUrlToFile(a.url, a.name);
+          if (a.modality === "model3d") {
+            if (!srv.fileUrl) {
+              srv.fileUrl = await uploadDigitalAsset("product", f, ttype);
+              srv.fileName = a.name;
+              if (RENDERABLE_3D_EXTS.includes(extOf(a.name))) {
+                srv.preview3dUrl = await uploadDigitalAsset("preview", f, ttype);
+                srv.preview3dName = a.name;
+              }
+            }
+          } else if (a.modality === "image") {
+            if (!srv.previewUrl) {
+              const wf = await makeWatermarkedFile(f);
+              srv.previewUrl = await uploadDigitalAsset("preview", wf, ttype);
+              srv.previewName = a.name;
+              srv.previewMode = "image";
+            } else if ((srv.gallery?.length || 0) < 10) {
+              srv.gallery = [...(srv.gallery || []), await uploadDigitalAsset("preview", f, ttype)];
+            }
+          } else if (a.modality === "video" && !srv.videoPreviewUrl) {
+            srv.videoPreviewUrl = await uploadDigitalAsset("preview", f, ttype);
+          }
+        }
+      } catch (e) {
+        setPublishing(false);
+        alert(e instanceof DigitalUploadError ? e.message : "Не удалось загрузить медиа на сервер.");
+        return;
+      }
+      try {
+        await useTariffStore.getState().assertLimit("product_create");
+      } catch (e) {
+        setPublishing(false);
+        alert(e instanceof LimitReachedError ? "Лимит товаров исчерпан. Улучшите тариф или докупите пакет." : "Сервер лимитов недоступен, попробуйте позже.");
+        return;
+      }
       const errs: string[] = [];
       if (!draft.category) errs.push("Выберите категорию.");
       if (!draft.name.trim() || draft.name.trim().length < 5) errs.push("Название: минимум 5 символов.");
       if (!draft.description || draft.description.trim().length < 20) errs.push("Описание: минимум 20 символов.");
       if (draft.price === "" || !(Number(draft.price) >= 0 && Number(draft.price) <= 1000000)) errs.push("Цена: 0–1 000 000.");
-      if (!draft.fileUrl) errs.push("Загрузите файл продукта.");
-      if (!draft.previewUrl) errs.push("Загрузите превью (png/jpg).");
-      if (errs.length) { alert(errs.join("\n")); return; }
+      if (!srv.fileUrl) errs.push("Загрузите файл продукта (3D/документ).");
+      if (!srv.previewUrl) errs.push("Загрузите превью (png/jpg).");
+      if (errs.length) { setPublishing(false); alert(errs.join("\n")); return; }
       const reg = useSellerReg.getState();
       const finalId = id || draftId || "dp-" + Date.now().toString(36);
       const data = {
@@ -646,8 +704,11 @@ export function ProductEditorPage() {
         kind: "digital" as const,
         digitalMeta: {
           type: draft.type || "",
-          fileUrl: draft.fileUrl,
-          previewUrl: draft.previewUrl,
+          fileUrl: srv.fileUrl,
+          previewUrl: srv.previewUrl,
+          preview3dUrl: srv.preview3dUrl,
+          videoPreviewUrl: srv.videoPreviewUrl,
+          gallery: srv.gallery,
           licenseType: draft.licenseType || "personal",
           version: draft.version || "1.0",
           testDriveLimit: draft.testDriveLimit ?? 2,
@@ -683,10 +744,11 @@ export function ProductEditorPage() {
             setPublished(true);
             alert("Цифровой товар опубликован!");
           } else {
+            setPublishing(false);
             alert("Ошибка публикации: " + (d && d.error || "неизвестно"));
           }
         })
-        .catch((e) => alert("Ошибка сети: " + e.message));
+        .catch((e) => { setPublishing(false); alert("Ошибка сети: " + e.message); });
       return;
     }
     if (!draft.name.trim() || !draft.price || draft.media.length === 0) {
@@ -870,20 +932,25 @@ export function ProductEditorPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* БЛОК 1: МЕДИА */}
-{draft.kind === "digital" ? (
+{draft.kind === "digital" && !draft.type && (
 <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
   <div className="flex items-center gap-2 mb-4">
     <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">1</span>
-    <h2 className="font-display font-bold text-[18px] text-ink">📦 Файл и превью</h2>
+    <h2 className="font-display font-bold text-[18px] text-ink">✨ Тип цифрового товара</h2>
   </div>
-  <DigitalProductFields d={draft} set={(k: string, v: any) => setDraft({ ...draft, [k]: v })} editing={false} showFiles showTypeFields={false} />
+  <p className="text-[13px] text-ink-soft mb-4">Выберите тип — сервис подскажет нужные поля. Загруженные медиа сохранятся и распределятся по ролям автоматически.</p>
+  <DigitalTypeCards value={draft.type || ""} onChange={(t) => {
+    const fmt = digitalFormatByType[t];
+    setDraft({ ...draft, type: t, containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode });
+  }} />
 </section>
-) : (
+)}
+{(
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">1</span>
-              <h2 className="font-display font-bold text-[18px] text-ink">📸 Фото и видео товара</h2>
+              <h2 className="font-display font-bold text-[18px] text-ink">{draft.kind === "digital" ? "📦 Медиа товара: файл, превью, галерея" : "📸 Фото и видео товара"}</h2>
             </div>
             <div className="flex gap-2">
             </div>

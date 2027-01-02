@@ -1110,7 +1110,7 @@ function splitList(s: string): string[] { return s.split(",").map((x) => x.trim(
 function safeJson(s: string): Record<string, unknown> { try { return JSON.parse(s); } catch { return {}; } }
 
 /** Add the marketplace watermark before the public preview is uploaded. */
-async function makeWatermarkedFile(file: File): Promise<File> {
+export async function makeWatermarkedFile(file: File): Promise<File> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
