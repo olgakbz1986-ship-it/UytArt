@@ -2,6 +2,7 @@
    ЦИФРОВЫЕ ПРОДУКТЫ — модели данных (ТЗ §3)
    ============================================================ */
 import digitalCatalog from "../../shared/digital-catalog.json";
+import type { AICardAssets, AICardStatus } from "./aiCard";
 
 export type DigitalProductType = keyof typeof digitalCatalog.types;
 export const DIGITAL_UPLOAD_LIMIT_BYTES = digitalCatalog.limits.uploadBytes;
@@ -76,6 +77,9 @@ export interface DigitalProduct {
   previewMode?: "image" | "video" | "demo" | "3d";
   aiCover?: string;
   aiBullets?: string[];
+  aiGenerated?: boolean;
+  ai_status?: AICardStatus;
+  ai_assets?: AICardAssets;
   step?: number;              /* шаг мастера (для восстановления черновика) */
   stats: DigitalStats;
   testDriveLimit: number;     /* бесплатных тестов на пару userId+productId, по умолчанию 2 */

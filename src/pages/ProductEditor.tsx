@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, makeWatermarkedFile } from "../components/DigitalProductWizard";
-import { digitalFormatByType } from "../types/digital";
+import { digitalFormatByType, type DigitalProduct, type DigitalProductType } from "../types/digital";
+import type { AICardAssets } from "../types/aiCard";
 import { uploadDigitalAsset, DigitalUploadError } from "../lib/digitalUpload";
 import { useTariffStore, LimitReachedError } from "../lib/tariff";
 import { useDigitalStore } from "../lib/digital";
@@ -147,11 +148,38 @@ function geoPayload(draft: { sellerCity?: string; deliveryRussia?: boolean; deli
   return { deliveryZone, installCities };
 }
 
+function aiAssetsToArtifacts(assets: AICardAssets): MediaArtifact[] {
+  const files = [
+    ...assets.info_slides.map((url, index) => ({
+      file: new File([], `slide-${index + 1}.jpg`, { type: "image/jpeg" }),
+      url,
+    })),
+    {
+      file: new File([], "ai-video.mp4", { type: "video/mp4" }),
+      url: assets.video_15s,
+    },
+  ];
+  return assignRoles(
+    files
+      .map(({ file, url }) => makeArtifact(file, url, "local"))
+      .filter((artifact): artifact is MediaArtifact => artifact !== null)
+  );
+}
+
+type AICardStorePatch = Partial<Pick<
+  DigitalProduct,
+  "aiGenerated" | "ai_status" | "ai_assets" | "aiCover" | "aiBullets" | "previewUrl" | "previewMode" | "gallery" | "videoPreviewUrl"
+>>;
+
 export function ProductEditorPage() {
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
   const acc = useSellerAccount();
   const sellerReg = useSellerReg();
+  const digitalProducts = useDigitalStore((state) => state.products);
+  const createDigitalProduct = useDigitalStore((state) => state.createProduct);
+  const updateDigitalProduct = useDigitalStore((state) => state.updateProduct);
+  const triggerDigitalAIGeneration = useDigitalStore((state) => state.triggerAIGeneration);
   const fileRef = useRef<HTMLInputElement>(null);
   const autoSaveTimerRef = useRef<number | null>(null);
 
@@ -167,6 +195,7 @@ export function ProductEditorPage() {
   const [savedDraft, setSavedDraft] = useState(false);
   const [published, setPublished] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [digitalAiProductId, setDigitalAiProductId] = useState<string | null>(null);
   const idRef = useRef(id);
   const draftIdRef = useRef(draftId);
   const [showPreview, setShowPreview] = useState(true);
@@ -497,6 +526,99 @@ export function ProductEditorPage() {
   const digitalPreviewFields = useMemo(() => artifactsToDigitalFields(mediaArtifacts), [mediaArtifacts]);
   const first3d = mediaArtifacts.find((a) => a.modality === "model3d" && RENDERABLE_3D_EXTS.includes(extOf(a.name)));
   const viewerKind3d = (((digitalCatalog.types as any)["3d_model"]?.viewerKind) || "image") as ViewerKind;
+  const currentAICardProductId = draft.kind === "digital"
+    ? (id?.startsWith("dp-") ? id : digitalAiProductId)
+    : (id || draftId);
+
+  const ensureDigitalAICardProduct = (): string | null => {
+    const existingId = id?.startsWith("dp-") ? id : digitalAiProductId;
+    if (existingId && digitalProducts.some((product) => product.id === existingId)) return existingId;
+
+    if (useAppStore.getState().session?.role !== "seller") {
+      alert("Войдите в аккаунт продавца, чтобы запустить AI-студию.");
+      return null;
+    }
+
+    const previewMode = draft.previewMode === "video" || draft.previewMode === "demo" || draft.previewMode === "3d"
+      ? draft.previewMode
+      : "image";
+    const licenseType = draft.licenseType === "commercial" || draft.licenseType === "extended" || draft.licenseType === "editorial"
+      ? draft.licenseType
+      : "personal";
+    const productId = existingId || `dp-${Date.now().toString(36)}`;
+    const product = createDigitalProduct({
+      id: productId,
+      type: (draft.type || "3d_model") as DigitalProductType,
+      title: draft.name.trim() || "Черновик цифрового товара",
+      description: draft.description,
+      price: Number(draft.price) || 0,
+      licenseType,
+      version: draft.version || "1.0",
+      fileUrl: draft.fileUrl || "",
+      previewUrl: draft.previewUrl || digitalPreviewFields.previewUrl || "",
+      previewMode,
+      testDriveLimit: draft.testDriveLimit ?? 2,
+      status: "draft",
+    });
+    if (!product) {
+      alert("Не удалось сохранить цифровой черновик для AI-студии.");
+      return null;
+    }
+    setDigitalAiProductId(product.id);
+    return product.id;
+  };
+
+  const updateAICardProduct = (productId: string, patch: AICardStorePatch): boolean => {
+    if (draft.kind === "digital") return updateDigitalProduct(productId, patch);
+    acc.updateProduct(productId, {
+      aiGenerated: patch.aiGenerated,
+      ai_status: patch.ai_status,
+      ai_assets: patch.ai_assets,
+    });
+    return true;
+  };
+
+  const applyAICardAssets = (productId: string, assets: AICardAssets, videoFirst = false) => {
+    const artifacts = aiAssetsToArtifacts(assets);
+    const digitalFields = artifactsToDigitalFields(artifacts);
+    const media = artifactsToPhysicalMedia(artifacts);
+    const video = media.find((item) => item.type === "video");
+    const cardMedia = videoFirst && video
+      ? [video, ...media.filter((item) => item.type !== "video")]
+      : media;
+
+    if (draft.kind === "digital") {
+      const previewUrl = videoFirst && video ? video.url : digitalFields.previewUrl || "";
+      const previewMode = videoFirst && video ? "video" : digitalFields.previewMode || "image";
+      if (!updateAICardProduct(productId, {
+        aiGenerated: true,
+        ai_status: "ready",
+        ai_assets: assets,
+        aiCover: assets.hero_image,
+        previewUrl,
+        previewMode,
+        gallery: digitalFields.gallery || [],
+        videoPreviewUrl: digitalFields.videoPreviewUrl,
+      })) {
+        alert("Не удалось применить AI-ассеты к цифровому товару.");
+        return;
+      }
+      setDraft((previous) => ({
+        ...previous,
+        artifacts,
+        media: cardMedia,
+        previewUrl,
+        previewName: videoFirst && video ? "ai-video.mp4" : digitalFields.previewName,
+        previewMode,
+        videoPreviewUrl: digitalFields.videoPreviewUrl,
+        gallery: digitalFields.gallery || [],
+      }));
+      return;
+    }
+
+    setDraft((previous) => ({ ...previous, media: cardMedia }));
+    acc.updateProduct(productId, { media: cardMedia });
+  };
 
   // База знаний для "умных" подсказок ИИ
   const aiSuggestions = {
@@ -1294,12 +1416,40 @@ export function ProductEditorPage() {
                 type="button"
                 disabled={qualityPercent < 80}
                 onClick={() => {
-                  const currentId = id || draftId || "p" + Date.now().toString(36);
-                  // Если товара еще нет в сторе, сначала сохраним его как черновик
-                  if (!acc.products.find((p: any) => p.id === currentId)) {
-                    acc.addProduct({ ...draft, price: typeof draft.price === "string" ? Number(draft.price) : draft.price, id: currentId, isDraft: true, draftSavedAt: new Date().toISOString(), createdAt: new Date().toISOString() } as any);
+                  if (draft.kind === "digital") {
+                    const currentId = ensureDigitalAICardProduct();
+                    if (!currentId) return;
+                    if (!triggerDigitalAIGeneration(currentId)) {
+                      alert("Не удалось запустить AI-студию для цифрового товара.");
+                      return;
+                    }
+                  } else {
+                    const currentId = id || draftId || "p" + Date.now().toString(36);
+                    if (!acc.products.find((p) => p.id === currentId)) {
+                      acc.addProduct({
+                        id: currentId,
+                        kind: "physical",
+                        name: draft.name,
+                        category: draft.category,
+                        price: Number(draft.price),
+                        createdAt: new Date().toISOString(),
+                        isDraft: true,
+                        draftSavedAt: new Date().toISOString(),
+                        media: draft.media,
+                        description: draft.description,
+                        materials: draft.materials,
+                        style: draft.style,
+                        color: draft.color,
+                        size: draft.size,
+                        weight: draft.weight ? Number(draft.weight) : undefined,
+                        manufacturer: draft.manufacturer,
+                        sku: draft.sku,
+                        tags: draft.tags,
+                        specs: draft.specs,
+                      });
+                    }
+                    acc.triggerAIGeneration(currentId);
                   }
-                  acc.triggerAIGeneration(currentId);
                   alert("🚀 AI-студия начала работу в фоновом режиме!\n\nВы можете закрыть эту вкладку. Когда будет готово, в списке товаров появится зеленая точка.");
                 }}
                 className={`h-10 px-4 rounded-[10px] font-bold text-[13px] transition-all cursor-pointer flex items-center gap-2 ${qualityPercent >= 80 ? "bg-dark text-cream hover:bg-accent-deep shadow-lg hover:shadow-xl hover:-translate-y-0.5" : "bg-line-soft text-ink-mute cursor-not-allowed"}`}
@@ -1310,7 +1460,9 @@ export function ProductEditorPage() {
           </div>
 
           {(() => {
-            const currentProduct = acc.products.find((p: any) => p.id === (id || draftId));
+            const currentProduct = draft.kind === "digital"
+              ? digitalProducts.find((product) => product.id === currentAICardProductId)
+              : acc.products.find((product) => product.id === currentAICardProductId);
             const aiStatus = currentProduct?.ai_status;
             const aiAssets = currentProduct?.ai_assets;
 
@@ -1343,13 +1495,9 @@ export function ProductEditorPage() {
                     <div className="flex justify-end gap-1.5 mt-2 pr-1">
                       <button type="button" onClick={(e) => {
                         e.stopPropagation();
-                        const currentId = id || draftId;
+                        const currentId = currentAICardProductId;
                         if (currentId) {
-                          const slides = aiAssets.info_slides || [];
-                          const newMedia: any[] = [{ type: "video" as const, url: aiAssets.video_15s, name: "ai-video.mp4" }];
-                          slides.forEach((sl: string, i: number) => newMedia.push({ type: "image" as const, url: sl, name: `slide-${i + 1}.jpg` }));
-                          setDraft({ ...draft, media: newMedia });
-                          acc.updateProduct(currentId, { media: newMedia });
+                          applyAICardAssets(currentId, aiAssets, true);
                           setTimeout(() => setForceRender((prev: number) => prev + 1), 100);
                         }
                       }} className="h-8 px-3 rounded-[10px] bg-surface border border-line-soft text-ink-mute shadow-sm font-bold flex items-center justify-center gap-1.5 hover:text-cream hover:bg-amber-500 hover:border-amber-500 hover:scale-105 transition-all cursor-pointer" title="Сделать видео обложкой товара">
@@ -1357,13 +1505,19 @@ export function ProductEditorPage() {
                       </button>
                       <button type="button" onClick={(e) => {
                         e.stopPropagation();
-                        const currentId = id || draftId;
+                        const currentId = currentAICardProductId;
                         if (currentId) {
                           const pool = ["https://www.w3schools.com/html/mov_bbb.mp4", "https://www.w3schools.com/html/movie.mp4", "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"];
                           const next = pool.find((u) => u !== aiAssets.video_15s) || pool[0];
-                          const newMedia = (draft.media || []).map((m: any) => m.type === "video" ? { ...m, url: next } : m);
-                          setDraft({ ...draft, media: newMedia });
-                          acc.updateProduct(currentId, { ai_assets: { ...aiAssets, video_15s: next }, media: newMedia });
+                          const nextAssets = { ...aiAssets, video_15s: next };
+                          updateAICardProduct(currentId, { ai_assets: nextAssets, videoPreviewUrl: next });
+                          if (draft.kind === "digital") {
+                            applyAICardAssets(currentId, nextAssets);
+                          } else {
+                            const newMedia = (draft.media || []).map((m) => m.type === "video" ? { ...m, url: next } : m);
+                            setDraft((previous) => ({ ...previous, media: newMedia }));
+                            acc.updateProduct(currentId, { media: newMedia, ai_assets: nextAssets });
+                          }
                           setTimeout(() => setForceRender((prev: number) => prev + 1), 100);
                         }
                       }} className="h-8 px-3 rounded-[10px] bg-surface border border-line-soft text-ink-mute shadow-sm font-bold flex items-center justify-center gap-1.5 hover:text-cream hover:bg-accent-deep hover:border-accent-deep hover:scale-105 transition-all cursor-pointer" title="Заменить видео на новое">
@@ -1405,15 +1559,11 @@ export function ProductEditorPage() {
                               const slides = [...(aiAssets.info_slides || [])];
                               const [removed] = slides.splice(idx, 1);
                               slides.unshift(removed);
-                              const currentId = id || draftId;
+                              const currentId = currentAICardProductId;
                               if (currentId) {
-                                const newMedia: any[] = slides.map((sl: string, i: number) => ({ type: "image" as const, url: sl, name: `slide-${i + 1}.jpg` }));
-                                if (aiAssets.video_15s) newMedia.push({ type: "video" as const, url: aiAssets.video_15s, name: "ai-video.mp4" });
-                                setDraft({ ...draft, media: newMedia });
-                                acc.updateProduct(currentId, {
-                                  ai_assets: { ...aiAssets, info_slides: slides },
-                                  media: newMedia
-                                });
+                                const nextAssets = { ...aiAssets, info_slides: slides };
+                                updateAICardProduct(currentId, { ai_assets: nextAssets });
+                                applyAICardAssets(currentId, nextAssets);
                                 setTimeout(() => {
                                   setForceRender((prev: number) => prev + 1);
                                 }, 100);
@@ -1426,7 +1576,12 @@ export function ProductEditorPage() {
                               const newSlides = [...(aiAssets.info_slides || [])];
                               const hex = Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
                               newSlides[idx] = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23${hex}' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E${idx + 1}%3C/text%3E%3C/svg%3E`;
-                              acc.updateProduct(id || draftId || "", { ai_assets: { ...aiAssets, info_slides: newSlides } });
+                              const currentId = currentAICardProductId;
+                              const nextAssets = { ...aiAssets, info_slides: newSlides };
+                              if (currentId) {
+                                updateAICardProduct(currentId, { ai_assets: nextAssets });
+                                if (draft.kind === "digital") applyAICardAssets(currentId, nextAssets);
+                              }
                               setForceRender((prev: number) => prev + 1);
                             }} className="w-8 h-8 rounded-[10px] bg-surface border border-line-soft text-ink-mute shadow-sm flex items-center justify-center hover:text-cream hover:bg-accent-deep hover:border-accent-deep hover:scale-105 transition-all cursor-pointer" title="Перегенерировать">
                               <RefreshCw size={14} />
@@ -1452,20 +1607,22 @@ export function ProductEditorPage() {
                       }
                     }} className="h-10 px-4 rounded-[10px] bg-line-soft text-ink font-bold hover:bg-line transition-colors cursor-pointer">📥 Скачать все</button>
                     <button type="button" onClick={() => {
-                      const cid = id || draftId; 
-                      if (cid) { 
-                        acc.triggerAIGeneration(cid); 
+                      const cid = draft.kind === "digital" ? ensureDigitalAICardProduct() : id || draftId;
+                      if (cid) {
+                        const started = draft.kind === "digital"
+                          ? triggerDigitalAIGeneration(cid)
+                          : (acc.triggerAIGeneration(cid), true);
+                        if (!started) {
+                          alert("Не удалось перезапустить AI-студию для этого товара.");
+                          return;
+                        }
                         setTimeout(() => setForceRender((p: number) => p + 1), 5500); 
                       }
                     }} className="h-10 px-4 rounded-[10px] bg-accent text-ink font-bold hover:bg-accent-deep transition-colors cursor-pointer">🔄 Перегенерировать всё</button>
                     <button type="button" onClick={() => {
-                      if (aiAssets) {
-                        const newMedia: any[] = [];
-                        if (aiAssets.info_slides) aiAssets.info_slides.forEach((slide: string, idx: number) => { newMedia.push({ type: "image" as const, url: slide, name: `slide-${idx + 1}.jpg` }); });
-                        if (aiAssets.video_15s) newMedia.push({ type: "video" as const, url: aiAssets.video_15s, name: "ai-video.mp4" });
-                        setDraft({ ...draft, media: newMedia });
-                        acc.updateProduct(id || draftId || "", { media: newMedia });
-                        alert(`✅ Применено ${newMedia.length} ассетов к карточке!`);
+                      if (aiAssets && currentAICardProductId) {
+                        applyAICardAssets(currentAICardProductId, aiAssets);
+                        alert(`✅ Применено ${aiAssets.info_slides.length + 1} ассетов к карточке!`);
                       }
                     }} className="flex-1 h-10 px-4 rounded-[10px] bg-dark text-cream font-bold hover:bg-accent-deep transition-colors cursor-pointer">✅ Применить к карточке</button>
                   </div>

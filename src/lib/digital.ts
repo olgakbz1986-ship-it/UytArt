@@ -19,6 +19,7 @@ import type {
 import { DIGITAL_SUBSCRIPTION_PLANS } from "../types/digital";
 import { useAppStore } from "./store";
 import { useNotifyStore } from "./notify";
+import { createAICardAssets } from "./aiCardAssets";
 
 const uid = (p: string) => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const nowIso = () => new Date().toISOString();
@@ -40,6 +41,7 @@ interface DigitalState {
   archiveProduct: (id: string) => boolean;
   removeProduct: (id: string) => Promise<boolean>;
   addVersion: (id: string, version: string, fileUrl: string) => boolean;
+  triggerAIGeneration: (id: string) => boolean;
 
   /* --- покупатель: покупка и доступ --- */
   purchaseProduct: (productId: string) => { ok: boolean; error?: string };
@@ -98,6 +100,28 @@ export const useDigitalStore = create<DigitalState>()(
         const clean = { ...patch };
         for (const k of forbidden) delete (clean as Record<string, unknown>)[k as string];
         set((s) => ({ products: s.products.map((x) => (x.id === id ? { ...x, ...clean, updatedAt: nowIso() } : x)) }));
+        return true;
+      },
+
+      triggerAIGeneration: (id) => {
+        const product = get().products.find((item) => item.id === id);
+        const session = useAppStore.getState().session;
+        if (!product || !session || session.userId !== product.ownerId) return false;
+
+        set((state) => ({
+          products: state.products.map((item) => item.id === id
+            ? { ...item, ai_status: "processing", aiGenerated: true, updatedAt: nowIso() }
+            : item),
+        }));
+
+        setTimeout(() => {
+          if (useAppStore.getState().session?.userId !== product.ownerId) return;
+          set((state) => ({
+            products: state.products.map((item) => item.id === id && item.ownerId === product.ownerId
+              ? { ...item, ai_status: "ready", ai_assets: createAICardAssets(), updatedAt: nowIso() }
+              : item),
+          }));
+        }, 5000);
         return true;
       },
 

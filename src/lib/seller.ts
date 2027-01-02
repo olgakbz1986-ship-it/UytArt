@@ -3,6 +3,8 @@ import { validateINN } from "./inn";
 import { persist } from "zustand/middleware";
 import { api } from "./api";
 import { applyServerTariff } from "./tariff";
+import { createAICardAssets } from "./aiCardAssets";
+import type { AICardAssets, AICardStatus } from "../types/aiCard";
 /* Единое тарифное ядро (shared/tariffs/core.mjs) — единственный источник
    истинных числовых таблиц комиссий/цен/взносов для клиента и сервера. */
 import * as core from "../../shared/tariffs/core.mjs";
@@ -791,12 +793,8 @@ id: string;
   archived?: boolean;
   views?: number;
   aiGenerated?: boolean;
-  ai_status?: "idle" | "pending" | "processing" | "ready" | "error";
-  ai_assets?: {
-    hero_image?: string;
-    info_slides?: string[];
-    video_15s?: string;
-  };
+  ai_status?: AICardStatus;
+  ai_assets?: AICardAssets;
   media?: ProductMedia[];
   // Новые поля для AI-студии
   description?: string;
@@ -993,22 +991,7 @@ export const useSellerAccount = create<SellerAccountState>()(
                 return {
                   ...p,
                   ai_status: "ready" as const,
-                  ai_assets: {
-                    hero_image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%231a1a1a' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3EHERO%3C/text%3E%3C/svg%3E",
-                    info_slides: [
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%232d3748' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E1%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%234a5568' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E2%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23718096' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E3%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23a0aec0' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E4%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23cbd5e0' width='800' height='800'/%3E%3Ctext fill='%23333' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E5%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23e2e8f0' width='800' height='800'/%3E%3Ctext fill='%23333' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E6%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23ed8936' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E7%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%2338a169' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E8%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%233182ce' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E9%3C/text%3E%3C/svg%3E",
-                      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='800'%3E%3Crect fill='%23805ad5' width='800' height='800'/%3E%3Ctext fill='white' font-size='48' x='50%25' y='50%25' text-anchor='middle' dominant-baseline='middle'%3E10%3C/text%3E%3C/svg%3E"
-                    ],
-                    video_15s: "https://www.w3schools.com/html/mov_bbb.mp4"
-                  }
+                  ai_assets: createAICardAssets()
                 };
               }
               return p;
