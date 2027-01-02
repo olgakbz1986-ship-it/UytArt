@@ -932,19 +932,7 @@ export function ProductEditorPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* БЛОК 1: МЕДИА */}
-{draft.kind === "digital" && !draft.type && (
-<section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
-  <div className="flex items-center gap-2 mb-4">
-    <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">1</span>
-    <h2 className="font-display font-bold text-[18px] text-ink">✨ Тип цифрового товара</h2>
-  </div>
-  <p className="text-[13px] text-ink-soft mb-4">Выберите тип — сервис подскажет нужные поля. Загруженные медиа сохранятся и распределятся по ролям автоматически.</p>
-  <DigitalTypeCards value={draft.type || ""} onChange={(t) => {
-    const fmt = digitalFormatByType[t];
-    setDraft({ ...draft, type: t, containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode });
-  }} />
-</section>
-)}
+
 {(
         <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
@@ -1000,7 +988,20 @@ export function ProductEditorPage() {
 )}
 
         {/* БЛОК 2: ОСНОВНАЯ ИНФОРМАЦИЯ */}
-        <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
+        {draft.kind === "digital" && !draft.type && (
+<section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
+  <div className="flex items-center gap-2 mb-4">
+    <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">1</span>
+    <h2 className="font-display font-bold text-[18px] text-ink">✨ Тип цифрового товара</h2>
+  </div>
+  <p className="text-[13px] text-ink-soft mb-4">Выберите тип — сервис подскажет нужные поля. Загруженные медиа сохранятся и распределятся по ролям автоматически.</p>
+  <DigitalTypeCards value={draft.type || ""} onChange={(t) => {
+    const fmt = digitalFormatByType[t];
+    setDraft({ ...draft, type: t, containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode });
+  }} />
+</section>
+)}
+<section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
           <div className="flex items-center gap-2 mb-4">
             <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">2</span>
             <h2 className="font-display font-bold text-[18px] text-ink">📋 Основная информация</h2>
