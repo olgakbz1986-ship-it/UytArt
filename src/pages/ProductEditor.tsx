@@ -987,6 +987,21 @@ export function ProductEditorPage() {
     const name = (d.name || "").trim();
     const cat = (d.category || "").trim();
     if (name.length < 3 || !cat) return "";
+    if (d.kind === "digital") {
+      const format = d.type ? digitalFormatByType[d.type as DigitalProductType] : null;
+      const categoryName = CATEGORIES.find((category) => category.slug === cat)?.name || cat;
+      const parts = [`${name} — цифровой товар${format ? ` «${format.label}»` : ""} в категории ${categoryName.toLowerCase()}.`];
+      const facts: string[] = [];
+      if (d.licenseType || format?.defaultLicense) facts.push(`лицензия — ${d.licenseType || format?.defaultLicense}`);
+      if (format?.hasVersion && d.version) facts.push(`версия — ${d.version}`);
+      if (d.techStack?.trim()) facts.push(`технологии — ${d.techStack.trim()}`);
+      if (d.demoUrl?.trim()) facts.push(`демо — ${d.demoUrl.trim()}`);
+      if (facts.length) parts.push(`Параметры продукта: ${facts.join(", ")}.`);
+      const specs = (d.specs || []).filter((sp: any) => sp.key && sp.value && sp.value !== "—").slice(0, 6);
+      if (specs.length) parts.push("Особенности:\n" + specs.map((sp: any) => `• ${sp.key}: ${sp.value}`).join("\n"));
+      parts.push("Доступ к цифровому товару предоставляется после оплаты через защищённую выдачу.");
+      return parts.join("\n\n");
+    }
     const mat = (d.materials && d.materials[0] || "").trim();
     const parts: string[] = [];
     parts.push(`${name} — ${cat.toLowerCase()}${d.subcategory ? ` (${d.subcategory.toLowerCase()})` : ""}${d.manufacturer ? ` от ${d.manufacturer}` : ""}.`);
@@ -1002,13 +1017,22 @@ export function ProductEditorPage() {
     parts.push("Каждое изделие создаётся с любовью и вниманием к деталям. 🚚 Отправка по всей России.");
     return parts.join("\n\n");
   };
-  const descFacts = [
+  const descFacts = draft.kind === "digital" ? [
+    { ok: (draft.name || "").trim().length >= 3, label: "название" },
+    { ok: !!draft.category, label: "категория" },
+    { ok: !!draft.type, label: "тип цифрового товара" },
+    { ok: !!(draft.licenseType || (draft.type && digitalFormatByType[draft.type as DigitalProductType]?.defaultLicense)), label: "лицензия" },
+    { ok: mediaArtifacts.length > 0 || !!draft.previewUrl, label: "превью" },
+  ] : [
     { ok: (draft.name || "").trim().length >= 3, label: "название" },
     { ok: !!draft.category, label: "категория" },
     { ok: !!(draft.materials && draft.materials[0]), label: "материал" },
     { ok: (draft.specs || []).filter((s2: any) => s2.value && s2.value !== "—").length >= 2, label: "характеристики" },
   ];
   const descFactsLine = descFacts.map((f) => (f.ok ? `✅ ${f.label}` : `⚠️ ${f.label}`)).join(" · ");
+  const suggestedTags = draft.kind === "digital"
+    ? ["цифровой продукт", draft.type ? digitalFormatByType[draft.type as DigitalProductType]?.label.toLowerCase() : "цифровой файл", "цифровой файл", "лицензия", "загрузка", "онлайн-доступ"]
+    : ["ручная работа", "декор", "интерьер", "подарок", "эко", "дизайн"];
   useEffect(() => {
     if (descTouched) return;
     const t = setTimeout(() => {
@@ -1078,7 +1102,7 @@ export function ProductEditorPage() {
             <div className="flex gap-2">
             </div>
           </div>
-          <p className="text-[13px] text-ink-soft mb-4">Загрузите до 10 файлов: фото, видео и 3D-модели. Первое фото станет обложкой. Видео повышает конверсию на 30%.</p>
+          <p className="text-[13px] text-ink-soft mb-4">{draft.kind === "digital" ? "Загрузите до 10 файлов: исходный файл, изображение, видео или 3D-модель. Выберите превью и галерею для карточки." : "Загрузите до 10 файлов: фото, видео и 3D-модели. Первое фото станет обложкой. Видео повышает конверсию на 30%."}</p>
           
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mb-4">
             {mediaArtifacts.map((a, i) => (
@@ -1118,7 +1142,7 @@ export function ProductEditorPage() {
               </div>
             </div>
           )}
-          <p className="text-[11px] text-ink-mute bg-cream p-3 rounded-lg">💡 Совет: используйте качественные фото с разных ракурсов при хорошем освещении — так товар выглядит дороже и получает больше заказов.</p>
+          <p className="text-[11px] text-ink-mute bg-cream p-3 rounded-lg">{draft.kind === "digital" ? "💡 Совет: добавьте наглядное превью, видео или 3D-модель, чтобы покупатель понимал содержимое цифрового товара." : "💡 Совет: используйте качественные фото с разных ракурсов при хорошем освещении — так товар выглядит дороже и получает больше заказов."}</p>
         </section>
 )}
 
@@ -1132,7 +1156,7 @@ export function ProductEditorPage() {
   <DigitalTypeCards value={draft.type || ""} onChange={(t) => {
     const fmt = digitalFormatByType[t];
     const catSlug = Object.entries((digitalCatalog as any).categories || {}).find(([k, v]) => (v as any[]).includes(t))?.[0];
-    setDraft({ ...draft, type: t, category: catSlug || draft.category, subcategory: "", containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode });
+    setDraft({ ...draft, type: t, category: catSlug || draft.category, subcategory: "", containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode, licenseType: fmt.defaultLicense, testDriveLimit: fmt.hasTestDrive ? draft.testDriveLimit ?? 2 : 0 });
   }} />
 </section>
 )}
@@ -1335,7 +1359,7 @@ export function ProductEditorPage() {
               <button type="button" onClick={regenDescription} className="h-9 px-3 rounded-[8px] bg-accent text-ink text-[11px] font-bold hover:bg-accent-deep hover:text-cream transition-colors cursor-pointer flex items-center gap-1.5" title="Пересобрать описание из данных карточки">🔄 Пересобрать</button>
             </div>
           </div>
-          <p className="text-[13px] text-ink-soft mb-3">Описание собирается автоматически из фактов карточки — без абстракций. Отредактируйте вручную, и автогенерация уступит место вашему тексту.</p>
+          <p className="text-[13px] text-ink-soft mb-3">{draft.kind === "digital" ? "Описание формируется из типа, лицензии и цифровых параметров товара. Отредактируйте его вручную, чтобы уточнить содержимое." : "Описание собирается автоматически из фактов карточки — без абстракций. Отредактируйте вручную, и автогенерация уступит место вашему тексту."}</p>
           <textarea className="field min-h-[220px] leading-relaxed" value={draft.description} onChange={(e) => { setDescTouched(true); setDraft({ ...draft, description: e.target.value }); }} onBlur={() => autoCorrectDescription()} placeholder="Описание появится само, когда вы укажете название и категорию…" />
           <div className="flex items-center justify-between gap-2 flex-wrap mt-2 mb-5">
             <p className="text-[10.5px] text-ink-mute">AI использует: {descFactsLine}</p>
@@ -1378,7 +1402,7 @@ export function ProductEditorPage() {
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 <span className="text-[11px] text-ink-mute mr-1">🏷️ Популярные:</span>
-                {["ручная работа", "декор", "интерьер", "подарок", "эко", "дизайн"].map(t => (
+                {suggestedTags.filter((tag, index, tags) => tags.indexOf(tag) === index).map(t => (
                   <button key={t} type="button" onClick={() => {
                     if (!draft.tags.includes(t) && draft.tags.length < 10) {
                       setDraft({ ...draft, tags: [...draft.tags, t] });

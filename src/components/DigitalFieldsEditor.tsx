@@ -1,5 +1,5 @@
 import { Field } from "./ui";
-import { digitalFormatByCategory, digitalFormatByType } from "../types/digital";
+import { digitalFormatByCategory, digitalFormatByType, type DigitalProductType, type LicenseType } from "../types/digital";
 import { CATEGORIES } from "../data/seed";
 
 interface Props {
@@ -18,6 +18,13 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
     || categoryFormat?.types.find((type) => type === subcategoryType)
     || categoryFormat?.types[0];
   const format = selectedType ? digitalFormatByType[selectedType] : null;
+  const allowedLicenses = (format?.licenseTypes || []) as LicenseType[];
+  const licenseLabels: Record<LicenseType, string> = {
+    personal: "Личное использование",
+    commercial: "Коммерческое использование",
+    extended: "Расширенная (перепродажа)",
+    editorial: "Редакционная",
+  };
 
   if (!format) {
     return (
@@ -44,7 +51,22 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
           <select
             className="field"
             value={selectedType}
-            onChange={(e) => setDraft({ ...draft, type: e.target.value })}
+            onChange={(e) => {
+              const nextType = e.target.value as DigitalProductType;
+              const nextFormat = digitalFormatByType[nextType];
+              const licenseType = nextFormat.licenseTypes.includes(draft.licenseType)
+                ? draft.licenseType
+                : nextFormat.defaultLicense;
+              setDraft({
+                ...draft,
+                type: nextType,
+                containerType: nextFormat.containerType,
+                deliveryConfig: { ...nextFormat.deliveryLimits },
+                previewMode: nextFormat.defaultPreviewMode,
+                licenseType,
+                testDriveLimit: nextFormat.hasTestDrive ? draft.testDriveLimit ?? 2 : 0,
+              });
+            }}
           >
             {categoryFormat.types.map((type) => (
               <option key={type} value={type}>{digitalFormatByType[type].label}</option>
@@ -179,25 +201,26 @@ export function DigitalFieldsEditor({ category, subcategory, draft, setDraft }: 
       <Field label="Лицензия">
         <select
           className="field"
-          value={draft.licenseType || format.defaultLicense}
+          value={allowedLicenses.includes(draft.licenseType) ? draft.licenseType : format.defaultLicense}
           onChange={(e) => setDraft({ ...draft, licenseType: e.target.value })}
         >
-          <option value="personal">Личное использование</option>
-          <option value="commercial">Коммерческое использование</option>
-          <option value="extended">Расширенная (перепродажа)</option>
-          <option value="editorial">Редакционная</option>
+          {allowedLicenses.map((license) => (
+            <option key={license} value={license}>{licenseLabels[license]}</option>
+          ))}
         </select>
       </Field>
 
-      <Field label="Версия">
-        <input
-          className="field"
-          value={draft.version || "1.0"}
-          onChange={(e) => setDraft({ ...draft, version: e.target.value })}
-          placeholder="1.0"
-          pattern="\d+\.\d+"
-        />
-      </Field>
+      {format.hasVersion && (
+        <Field label="Версия">
+          <input
+            className="field"
+            value={draft.version || "1.0"}
+            onChange={(e) => setDraft({ ...draft, version: e.target.value })}
+            placeholder="1.0"
+            pattern="\d+\.\d+"
+          />
+        </Field>
+      )}
 
       {format.hasTestDrive && (
         <Field label="Лимит бесплатных тест-драйвов">

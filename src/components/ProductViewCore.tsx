@@ -4,6 +4,7 @@ import { SellerAboutModal } from "./SellerAboutModal";
 import { SpecSections } from "./SpecSections";
 import { Model3DViewer } from "./Model3DViewer";
 import { DigitalViewer, VideoViewer, GalleryViewer, ChatSimulator } from "./viewers";
+import { digitalFormatByType, type DigitalProductType } from "../types/digital";
 
 /* ЭТАП 2 (п.3): контракт ответа серверного калькулятора логистики
    GET /api/products/:id/logistics (server/index.cjs) совпадает с типом
@@ -42,6 +43,23 @@ export interface ProductViewCoreProps {
 export function ProductViewCore(p: ProductViewCoreProps) {
   const [tab, setTab] = useState<"desc" | "specs" | "delivery" | "reviews">("desc");
   const [sellerAboutOpen, setSellerAboutOpen] = useState(false);
+  const digitalType = p.digitalMeta?.type as DigitalProductType | undefined;
+  const digitalFormat = digitalType && Object.prototype.hasOwnProperty.call(digitalFormatByType, digitalType)
+    ? digitalFormatByType[digitalType]
+    : undefined;
+  const licenseLabels: Record<string, string> = {
+    personal: "Личное использование",
+    commercial: "Коммерческое использование",
+    extended: "Расширенная (перепродажа)",
+    editorial: "Редакционная",
+  };
+  const digitalDetails: [string, string][] = [
+    ["Тип", digitalFormat?.label || ""] as [string, string],
+    ["Лицензия", licenseLabels[p.digitalMeta?.licenseType] || ""] as [string, string],
+    ["Версия", digitalFormat?.hasVersion ? p.digitalMeta?.version || "" : ""] as [string, string],
+    ["Категория", p.categoryName || ""] as [string, string],
+    ["Теги", (p.tags || []).map((tag) => `#${tag}`).join(" ")] as [string, string],
+  ].filter(([, value]) => !!value);
 
   /* ЭТАП 2 (п.3): динамический калькулятор логистики. При открытии карточки
      система запрашивает у сервера персональное предложение доставки для пары
@@ -61,7 +79,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
   const [logistics, setLogistics] = useState<LogisticsResp | null>(null);
   const [logisticsLoading, setLogisticsLoading] = useState(false);
   useEffect(() => {
-    if (!p.productId) return;
+    if (!p.productId || p.kind === "digital") return;
     let cancelled = false;
     const pid = p.productId;
     const logisticsTimer = setTimeout(() => {
@@ -74,7 +92,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
         .finally(() => { if (!cancelled) setLogisticsLoading(false); });
     }, 0);
     return () => { cancelled = true; clearTimeout(logisticsTimer); };
-  }, [p.productId, p.buyerCity]);
+  }, [p.productId, p.buyerCity, p.kind]);
   const [mainIdx, setMainIdx] = useState(0);
   
   // Для цифровых товаров используем previewUrl как главное медиа, если media пусто
@@ -154,9 +172,15 @@ export function ProductViewCore(p: ProductViewCoreProps) {
             <span>0.0</span><span>0 отзывов</span>{p.sku && <span>· арт. {p.sku}</span>}
           </div>
           <div className="text-[30px] font-bold text-ink mb-1">{p.price ? p.price.toLocaleString("ru-RU") : "0"} ₽</div>
-          <div className="flex items-center gap-1.5 text-[12px] text-success font-semibold mb-4">
-            <span className="w-2 h-2 rounded-full bg-success" /> В наличии: 99 шт
-          </div>
+          {p.kind === "digital" ? (
+            <div className="flex items-center gap-1.5 text-[12px] text-success font-semibold mb-4">
+              <span className="w-2 h-2 rounded-full bg-success" /> Цифровой доступ после оплаты
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-[12px] text-success font-semibold mb-4">
+              <span className="w-2 h-2 rounded-full bg-success" /> В наличии: 99 шт
+            </div>
+          )}
 
           <div className="flex gap-2 mb-3">
                         {p.kind === "digital" && p.digitalMeta?.testDriveLimit > 0 && (
@@ -199,7 +223,7 @@ export function ProductViewCore(p: ProductViewCoreProps) {
       {/* ВКЛАДКИ */}
       <div className="border-t border-line-soft px-6 md:px-8">
         <div className="flex gap-1 overflow-x-auto">
-          {([["desc", "Описание"], ["specs", "Характеристики"], ["delivery", "Доставка"], ["reviews", "Отзывы"]] as const).map(([id, label]) => (
+          {([["desc", "Описание"], ["specs", p.kind === "digital" ? "Параметры" : "Характеристики"], ["delivery", p.kind === "digital" ? "Доступ" : "Доставка"], ["reviews", "Отзывы"]] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)}
               className={`px-5 py-3 text-sm font-bold whitespace-nowrap border-b-[2.5px] -mb-px transition-colors cursor-pointer ${tab === id ? "border-accent text-ink" : "border-transparent text-ink-mute hover:text-ink"}`}>
               {label}
@@ -209,20 +233,37 @@ export function ProductViewCore(p: ProductViewCoreProps) {
         <div className="py-7">
           {tab === "desc" && <p className="text-[15px] leading-[1.75] text-ink-soft whitespace-pre-wrap">{p.description || "Описание не заполнено"}</p>}
           {tab === "specs" && (
-            <div className="space-y-4">
+            p.kind === "digital" ? (
               <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden border border-line-soft">
-                {[["Материалы", "—"], ["Производитель", p.manufacturer || "—"], ["Теги", (p.tags || []).map((t) => "#" + t).join(" ") || "—"], ["Категория", p.categoryName || "—"], ["Артикул", p.sku || "—"]]
-                  .filter(([, v]) => v && v !== "—")
-                  .map(([k, v], i) => (
-                    <div key={k} className={`flex justify-between gap-4 px-5 py-3 text-[14px] ${i % 2 ? "bg-cream/50" : ""}`}>
-                      <span className="text-ink-soft">{k}</span><span className="font-semibold text-ink text-right">{v}</span>
-                    </div>
-                  ))}
+                {digitalDetails.map(([label, value], index) => (
+                  <div key={label} className={`flex justify-between gap-4 px-5 py-3 text-[14px] ${index % 2 ? "bg-cream/50" : ""}`}>
+                    <span className="text-ink-soft">{label}</span><span className="font-semibold text-ink text-right">{value}</span>
+                  </div>
+                ))}
               </div>
-              <SpecSections category={p.categoryName || ""} specs={p.specs || []} />
+            ) : (
+              <div className="space-y-4">
+                <div className="qf-glow-hover bg-surface rounded-2xl shadow-card overflow-hidden border border-line-soft">
+                  {[["Материалы", "—"], ["Производитель", p.manufacturer || "—"], ["Теги", (p.tags || []).map((t) => "#" + t).join(" ") || "—"], ["Категория", p.categoryName || "—"], ["Артикул", p.sku || "—"]]
+                    .filter(([, v]) => v && v !== "—")
+                    .map(([k, v], i) => (
+                      <div key={k} className={`flex justify-between gap-4 px-5 py-3 text-[14px] ${i % 2 ? "bg-cream/50" : ""}`}>
+                        <span className="text-ink-soft">{k}</span><span className="font-semibold text-ink text-right">{v}</span>
+                      </div>
+                    ))}
+                </div>
+                <SpecSections category={p.categoryName || ""} specs={p.specs || []} />
+              </div>
+            )
+          )}
+          {tab === "delivery" && p.kind === "digital" && (
+            <div className="space-y-3 text-[14px] text-ink-soft leading-relaxed">
+              <p><strong className="text-ink">Выдача:</strong> цифровой товар становится доступен после оплаты через защищённую выдачу.</p>
+              {p.digitalMeta?.licenseType && <p><strong className="text-ink">Лицензия:</strong> {licenseLabels[p.digitalMeta.licenseType] || p.digitalMeta.licenseType}</p>}
+              {digitalFormat?.hasTestDrive && p.digitalMeta?.testDriveLimit > 0 && <p><strong className="text-ink">Тест-драйв:</strong> до {p.digitalMeta.testDriveLimit} бесплатных запусков.</p>}
             </div>
           )}
-          {tab === "delivery" && (
+          {tab === "delivery" && p.kind !== "digital" && (
             <div className="space-y-3 text-[14px] text-ink-soft leading-relaxed">
               <p><strong className="text-ink">Отправка:</strong> {logistics?.sellerCity || p.sellerCity ? `из г. ${logistics?.sellerCity || p.sellerCity}` : "по России"}</p>
               <p><strong className="text-ink">Обработка заказа:</strong> {p.processingDays || "1"} дн.</p>
