@@ -994,7 +994,8 @@ export function ProductEditorPage() {
   <p className="text-[13px] text-ink-soft mb-4">Выберите тип — сервис подскажет нужные поля. Загруженные медиа сохранятся и распределятся по ролям автоматически.</p>
   <DigitalTypeCards value={draft.type || ""} onChange={(t) => {
     const fmt = digitalFormatByType[t];
-    setDraft({ ...draft, type: t, containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode });
+    const catSlug = Object.entries((digitalCatalog as any).categories || {}).find(([k, v]) => (v as any[]).includes(t))?.[0];
+    setDraft({ ...draft, type: t, category: catSlug || draft.category, subcategory: "", containerType: fmt.containerType, deliveryConfig: { ...fmt.deliveryLimits }, previewMode: fmt.defaultPreviewMode });
   }} />
 </section>
 )}
@@ -1007,7 +1008,7 @@ export function ProductEditorPage() {
           <div className="space-y-4">
             <Field label="Тип товара">
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setDraft({ ...draft, kind: "physical" })} disabled={!!id}
+                <button type="button" onClick={() => setDraft({ ...draft, kind: "physical", category: "", subcategory: "" })} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-line-soft text-ink-mute hover:border-line" : "border-accent bg-accent/10 text-ink"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>📦 Физический</button>
                 <button type="button" onClick={() => {
                     const artifacts = draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media);

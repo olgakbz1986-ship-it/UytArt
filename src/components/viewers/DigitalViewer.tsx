@@ -90,7 +90,7 @@ export function DigitalViewer({ kind, url, filename, status, urls, rows, items, 
     case "audio":
       return <AudioViewer url={url || ""} compact={compact} />;
     case "model3d":
-      return <Model3DViewerWrapper url={url || ""} compact={compact} />;
+      return <Model3DViewerWrapper url={url || ""} filename={filename} compact={compact} />;
     case "iframe":
       return <IframeViewer url={url || ""} compact={compact} />;
     case "gallery":
