@@ -487,6 +487,14 @@ export function ProductEditorPage() {
     () => (draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media)),
     [draft.artifacts, draft.media]
   );
+  const mediaForPreview = useMemo<{ type: "image" | "video" | "3d"; url: string }[]>(
+    () => mediaArtifacts.map((artifact) => ({
+      type: artifact.modality === "model3d" ? "3d" : artifact.modality,
+      url: artifact.url,
+    })),
+    [mediaArtifacts]
+  );
+  const digitalPreviewFields = useMemo(() => artifactsToDigitalFields(mediaArtifacts), [mediaArtifacts]);
   const first3d = mediaArtifacts.find((a) => a.modality === "model3d" && RENDERABLE_3D_EXTS.includes(extOf(a.name)));
   const viewerKind3d = (((digitalCatalog.types as any)["3d_model"]?.viewerKind) || "image") as ViewerKind;
 
@@ -1471,7 +1479,7 @@ export function ProductEditorPage() {
             <ProductViewCore
               name={draft.name}
               price={draft.price ? +draft.price : 0}
-              media={draft.media}
+              media={draft.kind === "digital" ? mediaForPreview : draft.media}
               description={draft.description}
               categoryName={draft.category}
               manufacturer={draft.manufacturer}
@@ -1492,7 +1500,11 @@ export function ProductEditorPage() {
               kind={draft.kind as "physical" | "digital" | undefined}
   digitalMeta={draft.kind === "digital" ? {
     type: draft.type,
-    previewUrl: draft.previewUrl,
+    previewUrl: draft.previewUrl || digitalPreviewFields.previewUrl,
+    preview3dUrl: draft.preview3dUrl || digitalPreviewFields.preview3dUrl,
+    preview3dName: draft.preview3dName || digitalPreviewFields.preview3dName,
+    videoPreviewUrl: draft.videoPreviewUrl || digitalPreviewFields.videoPreviewUrl,
+    gallery: draft.gallery?.length ? draft.gallery : digitalPreviewFields.gallery,
     testDriveLimit: draft.testDriveLimit,
     licenseType: draft.licenseType,
     version: draft.version,

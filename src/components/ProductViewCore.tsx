@@ -93,8 +93,9 @@ export function ProductViewCore(p: ProductViewCoreProps) {
           <div className="relative aspect-square rounded-2xl overflow-hidden bg-line-soft">
             {p.kind === "digital" && p.digitalMeta ? (
               <DigitalViewer 
-                kind={p.digitalMeta.viewerKind || "image"} 
-                url={p.digitalMeta.fileUrl || p.digitalMeta.previewUrl} 
+                kind={p.digitalMeta.preview3dUrl ? "model3d" : p.digitalMeta.viewerKind || "image"}
+                url={p.digitalMeta.preview3dUrl || p.digitalMeta.fileUrl || p.digitalMeta.previewUrl}
+                filename={p.digitalMeta.preview3dName || p.digitalMeta.fileName}
                 compact={false} 
               />
             ) : main ? (
