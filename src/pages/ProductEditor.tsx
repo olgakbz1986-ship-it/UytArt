@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, DigitalProductFields } from "../components/DigitalProductWizard";
 import { useDigitalStore } from "../lib/digital";
 import { useNavigate, useParams } from "react-router-dom";
@@ -14,12 +14,16 @@ import { ProductViewCore } from "../components/ProductViewCore";
 import { publicProductsUpsert } from "../lib/market";
 import { CATEGORIES } from "../data/seed";
 import { Field } from "../components/ui";
+import { DigitalViewer, type ViewerKind } from "../components/viewers";
+import digitalCatalog from "../../shared/digital-catalog.json";
+import { makeArtifact, assignRoles, artifactsToPhysicalMedia, physicalMediaToArtifacts, RENDERABLE_3D_EXTS, extOf, type MediaArtifact } from "../lib/mediaIntake";
 
 type Media = { type: "image" | "video"; url: string; name: string };
 
 type Draft = {
   kind?: string;
   media: Media[];
+  artifacts?: MediaArtifact[];
   name: string;
   category: string;
   subcategory: string;
@@ -68,6 +72,7 @@ type Draft = {
 const empty: Draft = {
   kind: "physical",
   media: [],
+  artifacts: [],
   name: "",
   category: CATEGORIES[0]?.name || "",
   subcategory: "",
@@ -436,13 +441,17 @@ export function ProductEditorPage() {
 
   const addFiles = (files: FileList | null) => {
     if (!files) return;
-    const list = Array.from(files).slice(0, Math.max(0, 10 - draft.media.length));
+    const list = Array.from(files);
     list.forEach((f) => {
       const r = new FileReader();
       r.onload = () => {
-        setDraft({
-          ...draft,
-          media: [...draft.media, { type: f.type.startsWith("video") ? "video" : "image", url: r.result as string, name: f.name }],
+        setDraft((prev) => {
+          const base = prev.artifacts && prev.artifacts.length ? prev.artifacts : physicalMediaToArtifacts(prev.media);
+          if (base.length >= 10) return prev;
+          const art = makeArtifact(f, r.result as string, "local");
+          if (!art) return prev;
+          const artifacts = assignRoles([...base, art]);
+          return { ...prev, artifacts, media: artifactsToPhysicalMedia(artifacts) };
         });
       };
       r.readAsDataURL(f);
@@ -450,8 +459,19 @@ export function ProductEditorPage() {
   };
 
   const removeMedia = (idx: number) => {
-    setDraft({ ...draft, media: draft.media.filter((_, i) => i !== idx) });
+    setDraft((prev) => {
+      const base = prev.artifacts && prev.artifacts.length ? prev.artifacts : physicalMediaToArtifacts(prev.media);
+      const artifacts = assignRoles(base.filter((_, i) => i !== idx));
+      return { ...prev, artifacts, media: artifactsToPhysicalMedia(artifacts) };
+    });
   };
+
+  const mediaArtifacts = useMemo(
+    () => (draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media)),
+    [draft.artifacts, draft.media]
+  );
+  const first3d = mediaArtifacts.find((a) => a.modality === "model3d" && RENDERABLE_3D_EXTS.includes(extOf(a.name)));
+  const viewerKind3d = (((digitalCatalog.types as any)["3d_model"]?.viewerKind) || "image") as ViewerKind;
 
   // База знаний для "умных" подсказок ИИ
   const aiSuggestions = {
@@ -868,28 +888,46 @@ export function ProductEditorPage() {
             <div className="flex gap-2">
             </div>
           </div>
-          <p className="text-[13px] text-ink-soft mb-4">Загрузите до 10 файлов. Первое фото станет обложкой. Видео повышает конверсию на 30%.</p>
+          <p className="text-[13px] text-ink-soft mb-4">Загрузите до 10 файлов: фото, видео и 3D-модели. Первое фото станет обложкой. Видео повышает конверсию на 30%.</p>
           
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mb-4">
-            {draft.media.map((m, i) => (
-              <div key={i} className="relative aspect-square rounded-xl overflow-hidden border border-line-soft group">
-                {m.type === "video" ? (
-                  <video src={m.url} className="w-full h-full object-cover" muted />
+            {mediaArtifacts.map((a, i) => (
+              <div key={a.id} className="relative aspect-square rounded-xl overflow-hidden border border-line-soft group">
+                {a.modality === "video" ? (
+                  <video src={a.url} className="w-full h-full object-cover" muted />
+                ) : a.modality === "model3d" ? (
+                  <div className="w-full h-full bg-teal-50 flex flex-col items-center justify-center gap-1 text-ink-mute">
+                    <span className="text-[22px]">🧊</span>
+                    <span className="text-[9px] px-1 text-center truncate max-w-full" title={a.name}>{a.name}</span>
+                  </div>
                 ) : (
-                  <img src={m.url} alt={m.name} className="w-full h-full object-cover" />
+                  <img src={a.url} alt={a.name} className="w-full h-full object-cover" />
                 )}
-                {i === 0 && <span className="absolute top-1 left-1 text-[10px] font-bold bg-dark text-cream px-1.5 py-0.5 rounded">Обложка</span>}
+                {a.role === "cover" && <span className="absolute top-1 left-1 text-[10px] font-bold bg-dark text-cream px-1.5 py-0.5 rounded">Обложка</span>}
+                {a.modality === "video" && <span className="absolute top-1 left-1 text-[10px] font-bold bg-purple-600 text-white px-1.5 py-0.5 rounded">Видео</span>}
+                {a.modality === "model3d" && <span className="absolute top-1 left-1 text-[10px] font-bold bg-teal-600 text-white px-1.5 py-0.5 rounded">3D</span>}
                 <button onClick={() => removeMedia(i)} className="absolute top-1 right-1 w-6 h-6 rounded-full bg-error text-white flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer">×</button>
               </div>
             ))}
-            {draft.media.length < 10 && (
+            {mediaArtifacts.length < 10 && (
               <label className="aspect-square rounded-xl border-2 border-dashed border-line-soft flex flex-col items-center justify-center gap-1 text-ink-mute hover:border-accent cursor-pointer transition-colors">
-                <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} ref={fileRef} />
+                <input type="file" accept="image/*,video/*,.glb,.gltf,.stl,.3mf,.obj,.blend,.fbx" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} ref={fileRef} />
                 <Upload size={20} />
                 <span className="text-[10px] text-center">Загрузить</span>
               </label>
             )}
           </div>
+          {first3d && (
+            <div className="mb-4 rounded-xl border border-line-soft overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2 bg-surface border-b border-line-soft">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-ink-mute">Живое 3D-превью</p>
+                <span className="text-[11px] text-ink-mute truncate max-w-[200px]" title={first3d.name}>{first3d.name}</span>
+              </div>
+              <div className="w-full h-[280px]">
+                <DigitalViewer kind={viewerKind3d} url={first3d.url} filename={first3d.name} />
+              </div>
+            </div>
+          )}
           <p className="text-[11px] text-ink-mute bg-cream p-3 rounded-lg">💡 Совет: используйте качественные фото с разных ракурсов при хорошем освещении — так товар выглядит дороже и получает больше заказов.</p>
         </section>
 )}
