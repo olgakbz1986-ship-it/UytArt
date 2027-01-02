@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { emptyDraft as DIGITAL_EMPTY, buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, makeWatermarkedFile } from "../components/DigitalProductWizard";
+import { buildDigitalPayload, DigitalTypeCards, DigitalProductBasics, makeWatermarkedFile } from "../components/DigitalProductWizard";
 import { digitalFormatByType, type DigitalProduct, type DigitalProductType } from "../types/digital";
 import type { AICardAssets } from "../types/aiCard";
 import { uploadDigitalAsset, DigitalUploadError } from "../lib/digitalUpload";
@@ -184,8 +184,6 @@ export function ProductEditorPage() {
   const autoSaveTimerRef = useRef<number | null>(null);
 
   const [draft, setDraft] = useState<Draft>(empty);
-  const [dig, setDigState] = useState<any>({ ...DIGITAL_EMPTY() });
-  const digSet = (k: string, v: any) => setDigState((p: any) => ({ ...p, [k]: v }));
   const [forceRender, setForceRender] = useState<number>(0);
   const [videoDuration, setVideoDuration] = useState<number>(0);
   const [descTouched, setDescTouched] = useState(false);
@@ -1141,10 +1139,7 @@ export function ProductEditorPage() {
                 <button type="button" onClick={() => setDraft({ ...draft, kind: "physical", category: "", subcategory: "" })} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-line-soft text-ink-mute hover:border-line" : "border-accent bg-accent/10 text-ink"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>📦 Физический</button>
                 <button type="button" onClick={() => {
-                    const artifacts = draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media);
-                    const digitalFields = artifactsToDigitalFields(artifacts);
                     setDraft({ ...draft, kind: "digital" });
-                    setDigState((p: any) => ({ ...p, ...digitalFields }));
                   }} disabled={!!id}
                   className={`h-11 rounded-xl border-2 font-bold text-[13px] transition-colors cursor-pointer ${draft.kind === "digital" ? "border-accent bg-accent/10 text-ink" : "border-line-soft text-ink-mute hover:border-line"} ${id ? "opacity-60 cursor-not-allowed" : ""}`}>✨ Цифровой</button>
               </div>
@@ -1163,10 +1158,7 @@ export function ProductEditorPage() {
                 onChange={(cat, sb) => {
                   const catObj = CATEGORIES.find(c => c.slug === cat);
                   if (catObj && catObj.group === 'digital') {
-                    const artifacts = draft.artifacts && draft.artifacts.length ? draft.artifacts : physicalMediaToArtifacts(draft.media);
-                    const digitalFields = artifactsToDigitalFields(artifacts);
                     setDraft({ ...draft, category: cat, subcategory: sb, kind: 'digital' });
-                    setDigState((p: any) => ({ ...p, ...digitalFields }));
                     return;
                   }
                   setDraft({ ...draft, category: cat, subcategory: sb, kind: 'physical' });
