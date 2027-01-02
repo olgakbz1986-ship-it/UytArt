@@ -899,9 +899,7 @@ export function ProductEditorPage() {
 
   return (
     <div className="min-h-screen bg-[#f5f1eb]">
-{draft.kind !== "digital" && (
-      <QualityScore draft={draft} importantLabels={importantLabelsForScore} />
-)}
+<QualityScore draft={draft} importantLabels={importantLabelsForScore} />
 
       {/* Хедер страницы */}
       <div className="bg-white border-b border-line-soft">
@@ -1080,16 +1078,27 @@ export function ProductEditorPage() {
 
 
 <SpecGroupsEditor key={draft.category} category={draft.category} sub={draft.subcategory} material={draft.materials[0] || ""} specs={draft.specs} onChange={(next) => setDraft({ ...draft, specs: next })} basic={{ material: draft.materials[0] || "", color: draft.color, style: draft.style, size: draft.size, weight: draft.weight, matLabel, show: { mat: showMat, style: showStyle, color: showColor, size: showSize, weight: showWeight }, onChange: (patch) => setDraft({ ...draft, ...(patch.material !== undefined ? { materials: [patch.material] } : {}), ...(patch.color !== undefined ? { color: patch.color } : {}), ...(patch.style !== undefined ? { style: patch.style } : {}), ...(patch.size !== undefined ? { size: patch.size } : {}), ...(patch.weight !== undefined ? { weight: patch.weight } : {}) }) }} />
-          {draft.kind === "digital" && (
-            <DigitalFieldsEditor
-              category={draft.category}
-              subcategory={draft.subcategory}
-              draft={draft}
-              setDraft={setDraft}
-            />
-          )}
         </section>
         )}
+
+        {/* БЛОК 3.5: ЦИФРОВЫЕ ПОЛЯ (для digital) */}
+{draft.kind === "digital" && draft.type && (
+        <section className="bg-white rounded-2xl shadow-card p-6 border border-line-soft">
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-[14px]">3</span>
+              <h2 className="font-display font-bold text-[18px] text-ink">⚙️ Параметры цифрового товара</h2>
+            </div>
+          </div>
+          <p className="text-[13px] text-ink-soft mb-4">Настройте параметры выдачи, лицензию и технические характеристики.</p>
+          <DigitalFieldsEditor
+            category={draft.category}
+            subcategory={draft.subcategory}
+            draft={draft}
+            setDraft={setDraft}
+          />
+        </section>
+)}
 
         {/* БЛОК 4: ЛОГИСТИКА */}
 {draft.kind === "digital" ? (
