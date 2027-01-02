@@ -260,15 +260,18 @@ export function ProductEditorPage() {
     if (isInitialized.current) return; 
     
     if (editItem) {
+      const loadedMedia = (editItem.media && editItem.media.length ? editItem.media : undefined) ||
+        useSellerAccount.getState().products.find((x) => String(x.id) === String(editItem.id))?.media || [];
       const loaded = {
         ...empty,
+        kind: editItem.kind || "physical",
         /* ИСПРАВЛЕНИЕ «сброса фото при редактировании»: серверный снимок
            товара не содержит media[] (приватные данные владельца), поэтому
            при пустом editItem.media берём медиа из приватного persist-стора
            того же id — иначе повторная публикака записывала товар без фото
            и витрина вырезала его как «товар без изображения». */
-        media: (editItem.media && editItem.media.length ? editItem.media : undefined) ||
-          useSellerAccount.getState().products.find((x) => String(x.id) === String(editItem.id))?.media || [],
+        media: loadedMedia,
+        artifacts: editItem.artifacts || physicalMediaToArtifacts(loadedMedia),
         name: editItem.name,
         category: editItem.category,
         subcategory: (editItem as any).subcategory || "",
@@ -319,7 +322,7 @@ export function ProductEditorPage() {
     }
     autoSaveTimerRef.current = window.setTimeout(() => {
       const currentDraft = draftRef.current;
-      if (currentDraft.name.trim() || currentDraft.media.length > 0 || currentDraft.description.trim()) {
+      if (currentDraft.name.trim() || currentDraft.media.length > 0 || (currentDraft.artifacts?.length ?? 0) > 0 || currentDraft.description.trim()) {
         // РЕЖИМ 1: Редактируем ОПУБЛИКОВАННЫЙ товар — сохраняем в pending-буфер (не трогаем products[])
         if (isPublishedMode && id) {
           try {
@@ -335,6 +338,7 @@ export function ProductEditorPage() {
         const draftIdToUse = id || draftId || "d" + Date.now().toString(36);
         const data = {
           id: draftIdToUse,
+          kind: currentDraft.kind === "digital" ? ("digital" as const) : ("physical" as const),
           name: currentDraft.name.trim() || "Без названия",
           category: currentDraft.category, subcategory: currentDraft.subcategory,
           price: currentDraft.price ? +currentDraft.price : 0,
@@ -346,6 +350,7 @@ export function ProductEditorPage() {
           weight: currentDraft.weight ? +currentDraft.weight : undefined,
           specs: currentDraft.specs.filter((s) => s.key.trim() && s.value.trim()).map(({ id, key, value }) => ({ id, key, value })),
           media: currentDraft.media,
+          artifacts: currentDraft.artifacts || [],
           sellerCity: currentDraft.sellerCity,
           ...geoPayload(currentDraft),
           instant: currentDraft.instant,
@@ -387,10 +392,11 @@ export function ProductEditorPage() {
   // Сохранение при закрытии вкладки/переходе
   useEffect(() => {
     const handleBeforeUnload = (_e: BeforeUnloadEvent) => {
-      if (draft.name.trim() || draft.media.length > 0 || draft.description.trim()) {
+      if (draft.name.trim() || draft.media.length > 0 || (draft.artifacts?.length ?? 0) > 0 || draft.description.trim()) {
         const draftIdToUse = id || draftId || "d" + Date.now().toString(36);
         const data = {
           id: draftIdToUse,
+          kind: draft.kind === "digital" ? ("digital" as const) : ("physical" as const),
           name: draft.name.trim() || "Без названия",
           category: draft.category, subcategory: draft.subcategory,
           price: draft.price ? +draft.price : 0,
@@ -402,6 +408,7 @@ export function ProductEditorPage() {
           weight: draft.weight ? +draft.weight : undefined,
           specs: draft.specs.filter((s) => s.key.trim() && s.value.trim()).map(({ id, key, value }) => ({ id, key, value })),
           media: draft.media,
+          artifacts: draft.artifacts || [],
           sellerCity: draft.sellerCity,
           ...geoPayload(draft),
           instant: draft.instant,
@@ -434,7 +441,7 @@ export function ProductEditorPage() {
       const currentId = idRef.current;
       const currentDraftId = draftIdRef.current;
       
-      if (currentDraft.name.trim() || currentDraft.media.length > 0 || currentDraft.description.trim() || currentDraft.manufacturer || currentDraft.sku || (currentDraft.tags && currentDraft.tags.length > 0)) {
+      if (currentDraft.name.trim() || currentDraft.media.length > 0 || (currentDraft.artifacts?.length ?? 0) > 0 || currentDraft.description.trim() || currentDraft.manufacturer || currentDraft.sku || (currentDraft.tags && currentDraft.tags.length > 0)) {
         const draftIdToUse = currentId || currentDraftId || "d" + Date.now().toString(36);
         // MERGE: берём существующий черновик из store, чтобы пустые поля НЕ затирали сохранённые
         const existing: any = useSellerAccount.getState().products.find((pp: any) => pp.id === draftIdToUse);
@@ -442,6 +449,7 @@ export function ProductEditorPage() {
         if (existing && existing.isDraft === false) return;
         const data = {
           id: draftIdToUse,
+          kind: currentDraft.kind === "digital" ? ("digital" as const) : ("physical" as const),
           name: currentDraft.name.trim() || existing?.name || "Без названия",
           category: currentDraft.category || existing?.category || "", subcategory: currentDraft.subcategory || (existing as any)?.subcategory || "",
           price: currentDraft.price ? +currentDraft.price : (existing?.price || 0),
@@ -456,6 +464,7 @@ export function ProductEditorPage() {
           weight: currentDraft.weight ? +currentDraft.weight : (existing?.weight || undefined),
           specs: (currentDraft.specs && currentDraft.specs.some((sp: any) => sp.key.trim() && sp.value.trim())) ? currentDraft.specs.filter((sp: any) => sp.key.trim() && sp.value.trim()).map(({ id: specId, key, value }: any) => ({ id: specId, key, value })) : (existing?.specs || []),
           media: (currentDraft.media && currentDraft.media.length) ? currentDraft.media : (existing?.media || []),
+          artifacts: currentDraft.artifacts || existing?.artifacts || [],
           sellerCity: currentDraft.sellerCity || existing?.sellerCity || "",
           ...geoPayload(currentDraft),
           instant: currentDraft.instant ?? existing?.instant,

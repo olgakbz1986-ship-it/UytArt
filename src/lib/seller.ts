@@ -5,6 +5,7 @@ import { api } from "./api";
 import { applyServerTariff } from "./tariff";
 import { createAICardAssets } from "./aiCardAssets";
 import type { AICardAssets, AICardStatus } from "../types/aiCard";
+import type { MediaArtifact } from "./mediaIntake";
 /* Единое тарифное ядро (shared/tariffs/core.mjs) — единственный источник
    истинных числовых таблиц комиссий/цен/взносов для клиента и сервера. */
 import * as core from "../../shared/tariffs/core.mjs";
@@ -796,6 +797,7 @@ id: string;
   ai_status?: AICardStatus;
   ai_assets?: AICardAssets;
   media?: ProductMedia[];
+  artifacts?: MediaArtifact[];
   // Новые поля для AI-студии
   description?: string;
   materials?: string[];
