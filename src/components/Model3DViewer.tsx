@@ -5,10 +5,10 @@ import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls, Html, Center, ContactShadows } from "@react-three/drei";
 import { STLLoader, OBJLoader, ThreeMFLoader, GLTFLoader } from "three-stdlib";
 
-type Props = { url: string; className?: string };
+type Props = { url: string; className?: string; filename?: string };
 
-function ModelContent({ url }: { url: string }) {
-  const ext = url.split(".").pop()?.toLowerCase() || "";
+function ModelContent({ url, filename }: { url: string; filename?: string }) {
+  const ext = (filename || url).split(".").pop()?.toLowerCase() || "";
   if (ext === "stl") {
     const geometry = useLoader(STLLoader, url);
     return <mesh geometry={geometry}><meshStandardMaterial color="#d98e32" /></mesh>;
@@ -32,10 +32,10 @@ function ModelContent({ url }: { url: string }) {
   );
 }
 
-export function Model3DViewer({ url, className }: Props) {
+export function Model3DViewer({ url, className, filename }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [autoRotate, setAutoRotate] = useState(true);
-  const ext = (url.split(".").pop() || "").toLowerCase();
+  const ext = ((filename || url).split(".").pop() || "").toLowerCase();
   const toggleFullscreen = () => {
     const el = wrapRef.current;
     if (!el) return;
@@ -52,7 +52,7 @@ export function Model3DViewer({ url, className }: Props) {
         <directionalLight position={[-6, 4, -6]} intensity={0.5} color="#ffe9c9" />
         <Suspense fallback={<Html center><p style={{ color: "#fff" }}>Загрузка 3D-модели…</p></Html>}>
           <Center>
-            <ModelContent url={url} />
+            <ModelContent url={url} filename={filename} />
           </Center>
           <ContactShadows position={[0, -1.4, 0]} opacity={0.45} scale={12} blur={2.6} far={4} />
         </Suspense>
